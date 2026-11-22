@@ -1,5 +1,6 @@
 import gzip
 import json
+import math
 from pathlib import Path
 import time
 import uuid
@@ -10,9 +11,9 @@ def dump(value):
 
 
 class DrivingRecorder:
-    def __init__(self, root, initial, image_interval=.2, max_seconds=120, exclude_types=None):
-        if image_interval < 0 or max_seconds < 0:
-            raise ValueError('recording intervals must be nonnegative')
+    def __init__(self, root, initial, image_interval=.2, max_seconds=960, exclude_types=None):
+        if not all(math.isfinite(value) and value >= 0 for value in (image_interval, max_seconds)):
+            raise ValueError('recording intervals must be finite and nonnegative')
         self.exclude_types = set(exclude_types or ())
         self.path = Path(root) / f'drive-{time.time_ns()}-{uuid.uuid4().hex[:6]}'
         (self.path / 'frames').mkdir(parents=True)
@@ -62,7 +63,7 @@ class DrivingRecorder:
             self.close('duration_limit', observation)
             return False
         world = dict(observation['world'])
-        world['objects'] = [obj for obj in observation['world']['objects']
+        world['objects'] = [dict(obj) for obj in observation['world']['objects']
                             if obj.get('type') not in self.exclude_types]
         row = dict(observation, **self.stamp(), record_frame=self.count, actions=action.to_dict(),
                    keys_held=sorted(keys), controller=controller, image=None, world=world)
@@ -74,7 +75,7 @@ class DrivingRecorder:
             image = pygame.transform.smoothscale(surface, size) if scale < 1 else surface
             row['image'] = f'frames/{self.count:08d}.png'
             row.update(width=size[0], height=size[1], source_width=width, source_height=height)
-            # Only image dimensions change; the observation remains detached from the world.
+            # Add image boxes to the recording's copies, leaving policy observations intact.
             for obj in row['world']['objects']:
                 box = obj.get('bbox_normalized')
                 obj['bbox_pixels'] = ({key: value*(size[0] if key.startswith('x') else size[1])

@@ -3,7 +3,7 @@ import math
 from functools import lru_cache
 import pygame
 from scene_labels import corners
-from simulation import CELL, ROAD, LIMIT, clamp
+from simulation import ROAD, LIMIT, clamp
 
 
 @lru_cache(maxsize=256)

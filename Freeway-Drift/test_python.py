@@ -1,5 +1,6 @@
 """Run with python -m unittest -v test_python.py; no display required."""
 import gzip
+import copy
 import json
 import math
 import os
@@ -163,6 +164,17 @@ class CityGenerationTests(unittest.TestCase):
 
 
 class BackgroundTests(unittest.TestCase):
+    def test_pygame_cleanup_when_recording_finalization_fails(self):
+        os.environ.setdefault('SDL_VIDEODRIVER', 'dummy')
+        import pygame
+        args = arguments(['--headless', '--render', '--record', '--steps', '1',
+                          '--width', '320', '--height', '240'])
+        with patch('game.DrivingRecorder') as recorder, patch('pygame.quit', wraps=pygame.quit) as quit_pygame:
+            recorder.return_value.close.side_effect = OSError('disk full')
+            with redirect_stdout(io.StringIO()), self.assertRaisesRegex(OSError, 'disk full'):
+                run(args)
+            quit_pygame.assert_called_once()
+
     def test_background_options_and_headless_defaults(self):
         args = arguments(['--background'])
         self.assertTrue(args.bot)
@@ -305,6 +317,15 @@ class RendererTests(unittest.TestCase):
 
 
 class RecordingTests(unittest.TestCase):
+    def test_invalid_intervals_do_not_create_session_files(self):
+        observation = World().observe()
+        with tempfile.TemporaryDirectory() as tmp:
+            for value in (-1, float('nan'), float('inf'), -float('inf')):
+                for field in ('image_interval', 'max_seconds'):
+                    with self.subTest(value=value, field=field), self.assertRaises(ValueError):
+                        DrivingRecorder(tmp, observation, **{field: value})
+            self.assertEqual(list(Path(tmp).iterdir()), [])
+
     def test_every_frame_streams_and_actions_reproduce_next_state(self):
         with tempfile.TemporaryDirectory() as tmp:
             w = World(traffic=False)
@@ -371,7 +392,10 @@ class RecordingTests(unittest.TestCase):
                 rec = DrivingRecorder(tmp, w.observe(), image_interval=DT*2)
                 for _ in range(3):
                     obs = w.observe()
-                    rec.capture(obs, Action(), renderer.draw(obs, w.model))
+                    surface = renderer.draw(obs, w.model)
+                    before = copy.deepcopy(obs)
+                    rec.capture(obs, Action(), surface)
+                    self.assertEqual(obs, before, 'recording must not mutate policy observations')
                     w.step(Action())
                 rec.close()
                 with gzip.open(rec.path/'frames.jsonl.gz', 'rt') as f:
@@ -380,6 +404,11 @@ class RecordingTests(unittest.TestCase):
                 img = pygame.image.load(str(rec.path/rows[0]['image']))
                 self.assertEqual(img.get_size(), (782, 540))
                 self.assertEqual(rows[0]['width'], 782)
+                for obj in rows[0]['world']['objects']:
+                    box = obj['bbox_normalized']
+                    expected = ({key: value*(782 if key.startswith('x') else 540)
+                                 for key, value in box.items()} if box else None)
+                    self.assertEqual(obj['bbox_pixels'], expected)
                 self.assertTrue(any(img.get_at((x, 300))[:3] != (182, 199, 159) for x in range(100, 700, 50)))
         finally:
             pygame.quit()

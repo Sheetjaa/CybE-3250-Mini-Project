@@ -5,9 +5,6 @@ player drives a Ferrari-inspired car through a generated city, or lets a basic
 bot drive. The game can record synchronized world state, controls and screenshots
 for later analysis or machine learning.
 
-This guide describes the current Python implementation. The browser documentation
-in the legacy section of the README describes a different implementation.
-
 **Main game flow**
 
 The following chart follows the order in [game.py](game.py). Nodes that mention
@@ -215,7 +212,7 @@ Building transparency is part of the world surface and therefore appears in PNGs
 
 The default screenshot interval is 0.2 simulated seconds; `--image-interval 0`
 captures every frame. Rows between screenshots still contain state and use
-`image: null`. Recording closes at 120 simulated seconds by default. Use
+`image: null`. Recording closes at 960 simulated seconds (16 minutes) by default. Use
 `--max-record-seconds 0` for unlimited duration. Input timestamps use a monotonic
 elapsed clock anchored to Unix time; simulation time is stored separately.
 

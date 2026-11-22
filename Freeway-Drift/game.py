@@ -41,7 +41,7 @@ def arguments(argv=None):
     p.add_argument('--exclude-objects', default='',
                    help='comma-separated object types to omit from recorded world objects, e.g. tree,lamp,bench')
     p.add_argument('--image-interval', type=float, default=.2, help='seconds between PNGs; 0 = every frame')
-    p.add_argument('--max-record-seconds', type=float, default=120, help='simulation seconds; 0 = unlimited')
+    p.add_argument('--max-record-seconds', type=float, default=960, help='simulation seconds; 0 = unlimited')
     p.add_argument('--seed', type=int, default=None, help='repeat a city seed; default: a new random city')
     p.add_argument('--car', type=int, choices=range(3), default=0)
     p.add_argument('--no-traffic', action='store_true')
@@ -201,10 +201,12 @@ def run(args):
         reason = 'error'
         raise
     finally:
-        if recorder:
-            recorder.close(reason, world.observe())
-        if pygame:
-            pygame.quit()
+        try:
+            if recorder:
+                recorder.close(reason, world.observe())
+        finally:
+            if pygame:
+                pygame.quit()
     p = world.car
     print(f'Frames: {world.frame}; simulation: {world.time:.2f}s; '
           f'car: ({p["x"]:.1f}, {p["y"]:.1f}); collision contacts: {world.collisions}')

@@ -1,9 +1,8 @@
 # Freeway Drift in Python
 
 The native Python version runs with Pygame. Simulation, rendering, recording,
-and policy code live in separate files. The original JavaScript/HTML version is
-preserved as a legacy version; opening `index.html` still launches that version.
-Python is a desktop application, not Python executed inside the browser.
+and policy code live in separate files. Run the desktop application with
+`python game.py`.
 
 ## Run
 
@@ -39,8 +38,7 @@ another window or minimize the game. Manual driving still pauses and closes
 recording on focus loss. Held keyboard controls are cleared in both modes.
 Escape explicitly pauses either mode.
 The window includes an isometric city, three car physics profiles, traffic,
-building/boundary collisions, skid/impact effects, HUD and minimap. Browser touch
-controls, folder picker and engine audio are retained only in the legacy version.
+building/boundary collisions, skid/impact effects, HUD and minimap.
 The Python city uses a procedural street network with varied spacing, side
 streets, a perimeter ring and downtown, industrial, residential, commercial and
 park districts. All intersections are connected. The map size, pastel palette,
@@ -71,7 +69,7 @@ Each session streams into its own `recordings/drive-.../` directory:
 
 PNG interval defaults to 0.2 simulated seconds; `--image-interval 0` saves every
 frame. Frames without a screenshot have `image: null` and still contain the
-entire world. Recording stops after 120 simulated seconds by default;
+entire world. Recording stops after 960 simulated seconds (16 minutes) by default;
 `--max-record-seconds 0` removes that limit. F9 starts another session. Recording
 data is streamed with fast gzip compression rather than accumulated in RAM or
 assembled into a ZIP. Disk use still grows with recording duration. Full-world state logs are large;
@@ -158,7 +156,7 @@ bot_pid=$!
 kill "$bot_pid"
 ```
 
-Ctrl+C and SIGTERM finalize active recordings. The usual 120 simulated second
+Ctrl+C and SIGTERM finalize active recordings. The usual 16-minute simulation-time
 recording limit still applies; use `--max-record-seconds 0` for unlimited recording.
 Use `--steps 3600` for a finite background run; `--steps 0` means no frame limit.
 The separate `--headless --bot` mode runs as fast as possible and defaults to
