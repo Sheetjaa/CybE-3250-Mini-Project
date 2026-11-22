@@ -4,7 +4,7 @@ from simulation import CELL, ROAD
 
 def generate_city(world):
     rnd, pick = world.rnd, world.pick
-    # Keep the central avenues for the demonstration bot; vary the outer streets.
+    # Keep straight central avenues for traffic and vary the outer streets.
     axes = [[i*CELL + (int(rnd()*91)-45 if i not in (-5, -1, 0, 1, 5) else 0)
              for i in range(-5, 6)] for _ in range(2)]
     xs, ys = axes

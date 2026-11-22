@@ -111,10 +111,9 @@ camera toward the car with a velocity-based lookahead. Impacts bounce and slow
 the car. Decorative trees and furniture do not block it.
 
 Traffic follows the continuous central avenues, brakes for nearby cars and wraps
-at the map edge. The built-in bot follows a four-waypoint central loop, steers
-toward its next waypoint and slows for turns and nearby solid objects. It is a
-demonstration policy with access to complete world state. Pixel-based inference
-and general route planning would require extending that interface.
+at the map edge. The built-in bot uses the generated street graph to explore
+untraveled road segments, with randomized turn choices and shortest paths back
+to unexplored streets. It keeps right and slows for turns and nearby traffic.
 
 | Key | Action |
 | --- | --- |

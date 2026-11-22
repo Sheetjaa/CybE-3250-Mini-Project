@@ -19,6 +19,14 @@ def manual_action(keys):
                   handbrake='space' in keys)
 
 
+def action_keys(action):
+    return {key for key, active in (
+        ('w', action.accelerate), ('s', action.brake_reverse),
+        ('a', action.steering < 0), ('d', action.steering > 0),
+        ('space', action.handbrake),
+    ) if active}
+
+
 def load_policy(spec):
     module, sep, name = spec.partition(':')
     if not sep:
@@ -111,7 +119,7 @@ def run(args):
                         break
                     if event.type == pygame.WINDOWFOCUSLOST:
                         keys.clear()
-                        if recorder and not recorder.closed:
+                        if not bot and recorder and not recorder.closed:
                             recorder.event('release_all', reason='focus_lost')
                         if not bot:
                             paused = True
@@ -120,14 +128,14 @@ def run(args):
                     if event.type in (pygame.KEYDOWN, pygame.KEYUP):
                         key = pygame.key.name(event.key)
                         down = event.type == pygame.KEYDOWN
-                        if key in DRIVE_KEYS:
+                        if key in DRIVE_KEYS and not bot and not paused:
                             changed = (key not in keys) if down else (key in keys)
-                            if down and not paused:
+                            if down:
                                 keys.add(key)
                             else:
                                 keys.discard(key)
                             if changed and recorder:
-                                recorder.event('keydown' if down and not paused else 'keyup', key=key,
+                                recorder.event('keydown' if down else 'keyup', key=key,
                                                source='keyboard', keys_held=sorted(keys))
                         if not down or getattr(event, 'repeat', False):
                             continue
@@ -135,7 +143,8 @@ def run(args):
                             paused = not paused
                             keys.clear()
                             if paused and recorder and not recorder.closed:
-                                recorder.event('release_all', reason='pause')
+                                if not bot:
+                                    recorder.event('release_all', reason='pause')
                                 recorder.close('pause', world.observe())
                         elif key == 'r':
                             keys.clear()
@@ -145,7 +154,8 @@ def run(args):
                         elif key == 'n':
                             keys.clear()
                             if recorder and not recorder.closed:
-                                recorder.event('release_all', reason='new_city')
+                                if not bot:
+                                    recorder.event('release_all', reason='new_city')
                                 recorder.close('new_city', world.observe())
                             segment = world.segment+1
                             world = World(secrets.randbits(32), world.model_index,
@@ -153,6 +163,11 @@ def run(args):
                             world.segment = segment
                             print(f'City seed: {world.seed}', flush=True)
                         elif key == 'b':
+                            if recorder and not recorder.closed:
+                                if bot:
+                                    recorder.set_bot_keys(())
+                                elif keys:
+                                    recorder.event('release_all', reason='controller')
                             bot = not bot
                             keys.clear()
                             if recorder:
@@ -178,16 +193,20 @@ def run(args):
                 break
             observation = world.observe()
             surface = renderer.draw(observation, world.model) if renderer else None
+            display_keys = ()
             if not paused:
                 action = policy.act(observation) if bot else manual_action(keys)
                 if not isinstance(action, Action):
                     raise TypeError('policy.act must return simulation.Action')
+                if bot or screen is not None:
+                    display_keys = action_keys(action)
                 if recorder:
-                    recorder.capture(observation, action, surface, keys, args.policy if bot else 'manual')
+                    recorder.capture(observation, action, surface, display_keys if bot else keys,
+                                     args.policy if bot else 'manual')
             if screen is not None:
                 screen.blit(surface, (0, 0))
                 renderer.overlay(screen, observation, bot, paused,
-                                 recorder is not None and not recorder.closed, detections)
+                                 recorder is not None and not recorder.closed, detections, display_keys)
                 pygame.display.flip()
             if not paused:
                 world.step(action)

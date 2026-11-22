@@ -13,6 +13,8 @@ def shade(color, factor):
 
 
 class Renderer:
+    BOT_KEY_HOLD_SECONDS = .10
+
     def __init__(self, size=(1100, 760)):
         self.size = size
         self.surface = pygame.Surface(size)
@@ -23,6 +25,14 @@ class Renderer:
         self._ground_camera = None
         self._offset = (0, 0)
         self._hud = {}
+        self._keycaps = {
+            (key, active): self.font.render(key.upper(), True, foreground, background)
+            for key in ('w', 'a', 's', 'd', 'space')
+            for active, foreground, background in (
+                (False, '#b9c9bc', '#273e36'), (True, '#16281f', '#60e9b0'))
+        }
+        self._bot_key_expiry = {}
+        self._key_segment = None
         self._city = None
         self._city_key = None
         self._minimap = None
@@ -253,7 +263,24 @@ class Renderer:
                 self.box(o, '#b8c5ad', '#9dbfba')
         return self.surface
 
-    def overlay(self, screen, observation, bot, paused, recording, detections=False):
+    def _highlighted_keys(self, observation, keys, bot, paused):
+        segment = observation['segment']
+        if paused or not bot or segment != self._key_segment:
+            self._bot_key_expiry.clear()
+            self._key_segment = segment
+        if paused or not bot:
+            return keys
+
+        # Bridge brief gaps from the bot pulsing its controls at the target speed.
+        now = observation['simulation_time_s']
+        for key, opposite in (('w', 's'), ('s', 'w'), ('a', 'd'), ('d', 'a')):
+            if key in keys and opposite not in keys:
+                self._bot_key_expiry.pop(opposite, None)
+        for key in keys:
+            self._bot_key_expiry[key] = now + self.BOT_KEY_HOLD_SECONDS
+        return {key for key, expiry in self._bot_key_expiry.items() if now < expiry}
+
+    def overlay(self, screen, observation, bot, paused, recording, detections=False, keys=()):
         if detections:
             p = observation['car']
             c, s = math.cos(p['a']), math.sin(p['a'])
@@ -273,6 +300,15 @@ class Renderer:
             if previous is None or previous[0] != line:
                 self._hud[i] = (line, self.font.render(line, True, '#f5f3e9', '#273e36'))
             screen.blit(self._hud[i][1], (16, 16+i*25))
+        highlighted = self._highlighted_keys(observation, keys, bot, paused)
+        x, y = 16, self.size[1]-40
+        for key in ('w', 'a', 's', 'd', 'space'):
+            active = key in highlighted
+            label = self._keycaps[key, active]
+            box = pygame.Rect(x, y, 64 if key == 'space' else 30, 26)
+            pygame.draw.rect(screen, '#60e9b0' if active else '#273e36', box, border_radius=4)
+            screen.blit(label, label.get_rect(center=box.center))
+            x = box.right+5
         # Minimap is drawn only on the display, never into recorded images.
         rect = pygame.Rect(self.size[0]-176, 16, 160, 160)
         scale = 160/(2*LIMIT+170)

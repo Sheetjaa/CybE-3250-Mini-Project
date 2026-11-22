@@ -12,7 +12,7 @@ import unittest
 from unittest.mock import patch
 
 from bot import BasicBot
-from game import arguments, manual_action, run
+from game import action_keys, arguments, manual_action, run
 from recorder import DrivingRecorder
 from scene_labels import label_scene
 from simulation import Action, DT, World
@@ -96,26 +96,97 @@ class SimulationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             World().step(Action(), 2)
 
-    def test_bot_drives_a_complete_loop_without_traffic(self):
-        for model in range(3):
-            with self.subTest(model=model):
-                w, bot = World(model=model, traffic=False), BasicBot()
-                visited = set()
-                distance = peak_speed = 0
-                for _ in range(3600):
-                    # Exercise the recorder's observation contract for every car.
-                    action = bot.act(w.observe())
-                    visited.add(bot.target)
-                    old_x, old_y = w.car['x'], w.car['y']
-                    w.step(action)
-                    distance += math.hypot(w.car['x']-old_x, w.car['y']-old_y)
-                    peak_speed = max(peak_speed, math.hypot(w.car['vx'], w.car['vy']))
-                self.assertEqual(visited, {0, 1, 2, 3})
-                self.assertEqual(w.collisions, 0)
-                self.assertGreater(peak_speed, 100)
-                self.assertGreater(distance, 4500)
-                self.assertLess(abs(w.car['x']), 350)
-                self.assertLess(abs(w.car['y']), 350)
+    def test_bot_explores_at_least_ninety_percent_of_roads(self):
+        for model, seed in enumerate((8224, 1234, 42)):
+            with self.subTest(model=model, seed=seed):
+                w, bot = World(seed=seed, model=model, traffic=False), BasicBot()
+                observation = w.observe()
+                bot.act(observation)
+                # The remaining observations only need the changing pose.
+                observation['car'] = w.car
+                observation['world']['objects'] = []
+                required = math.ceil(.9*len(w.city['roads']))
+                turns = set()
+                for _ in range(19200):
+                    observation['simulation_time_s'] = w.time
+                    previous, target = bot.previous, bot.target
+                    action = bot.act(observation)
+                    if previous is not None and target == bot.previous and target != bot.target:
+                        ax, ay = target[0]-previous[0], target[1]-previous[1]
+                        bx, by = bot.target[0]-target[0], bot.target[1]-target[1]
+                        turns.add(ax*by-ay*bx)
+                    w.step(action, .05)
+                    if len(bot.visited_roads) >= required:
+                        break
+                self.assertGreaterEqual(len(bot.visited_roads), required)
+                self.assertTrue({-1, 1}.issubset(turns))
+
+    def test_bot_passes_a_stopped_car_when_the_left_lane_is_clear(self):
+        for x, oncoming in ((85, False), (119, False), (85, True)):
+            with self.subTest(x=x, oncoming=oncoming):
+                world, bot = World(), BasicBot()
+                world.traffic = [dict(id='stopped', type='traffic', axis=0, dir=1, lane=0,
+                                      pos=145, speed=0, color='#ffffff', blocked=False)]
+                if oncoming:
+                    world.traffic.append(dict(world.traffic[0], id='oncoming', dir=-1, pos=290, speed=60))
+                world.car.update(x=x, y=20, a=0, vx=50 if x == 85 else 0)
+                bot.act(world.observe())
+                bot.previous, bot.target, bot.following = (5, 5), (6, 5), (7, 5)
+                first_action = bot.act(world.observe())
+                if oncoming:
+                    self.assertIsNone(bot.passing)
+                    self.assertEqual(first_action.steering, 0)
+                    continue
+                if x == 119:
+                    self.assertTrue(first_action.brake_reverse)
+                else:
+                    self.assertLess(first_action.steering, 0)
+                for _ in range(360):
+                    world.step(bot.act(world.observe()))
+                    if world.car['x'] > 265:
+                        break
+                self.assertGreater(world.car['x'], 265)
+                self.assertAlmostEqual(world.car['y'], 20, delta=5)
+                self.assertEqual(world.collisions, 0)
+
+    def test_bot_overtakes_moving_traffic_across_a_clear_straight_junction(self):
+        world, bot = World(), BasicBot()
+        world.traffic = [dict(id='lead', type='traffic', axis=0, dir=1, lane=0,
+                              pos=130, speed=80, color='#ffffff', blocked=False)]
+        world.car.update(x=85, y=20, a=0, vx=65)
+        bot.act(world.observe())
+        bot.previous, bot.target, bot.following = (5, 5), (6, 5), (7, 5)
+
+        for _ in range(330):
+            world.step(bot.act(world.observe()))
+            if world.car['x'] > world.traffic[0]['pos']+42 and abs(world.car['y']-20) < 7:
+                break
+
+        self.assertGreater(world.car['x'], world.traffic[0]['pos']+42)
+        self.assertAlmostEqual(world.car['y'], 20, delta=7)
+        self.assertEqual(world.collisions, 0)
+        self.assertIn(((5, 5), (6, 5)), bot.visited_roads)
+
+    def test_bot_backs_up_and_changes_route_when_stuck(self):
+        world, bot = World(seed=42), BasicBot()
+        observation = world.observe()
+        bot.act(observation)
+        bot.previous, bot.target = (6, 6), (7, 6)
+        world.car.update(x=322.5, y=333.1)
+        observation['car'] = world.car
+        observation['simulation_time_s'] = 1
+        bot.act(observation)
+
+        observation['simulation_time_s'] = 4
+        self.assertTrue(bot.act(observation).brake_reverse)
+        self.assertEqual(bot.avoid_road, ((6, 6), (7, 6)))
+        self.assertNotIn(bot.avoid_road, bot.visited_roads)
+
+        world.car.update(x=300, y=312)
+        observation['simulation_time_s'] = 6
+        bot.act(observation)
+        self.assertEqual(bot.previous, (6, 6))
+        self.assertNotEqual(bot.target, (7, 6))
 
 
 class CityGenerationTests(unittest.TestCase):
@@ -223,8 +294,54 @@ class BackgroundTests(unittest.TestCase):
                 with gzip.open(path/'frames.jsonl.gz', 'rt') as stream:
                     rows = [json.loads(line) for line in stream]
                 if bot:
-                    self.assertEqual(rows[-1]['keys_held'], [])
+                    for row in rows:
+                        self.assertEqual(row['keys_held'], sorted(action_keys(Action(**row['actions']))))
+                    inputs = [json.loads(line) for line in (path/'inputs.jsonl').read_text().splitlines()]
+                    self.assertFalse(any(event.get('source') == 'keyboard' for event in inputs))
                     self.assertGreater(rows[-1]['simulation_time_s'], rows[0]['simulation_time_s'])
+
+    def test_bot_hud_holds_highlights_without_changing_recorded_inputs(self):
+        os.environ.setdefault('SDL_VIDEODRIVER', 'dummy')
+        import pygame
+        with tempfile.TemporaryDirectory() as tmp:
+            args = arguments(['--bot', '--record', '--recordings', tmp, '--width', '320', '--height', '240'])
+            actions = [Action(accelerate=True, steering=-.25), Action(brake_reverse=True, steering=.75,
+                                                                     handbrake=True)]
+            actions.extend([Action()] * 7)
+            actions.append(Action(accelerate=True))
+            events = [[] for _ in actions] + [[pygame.event.Event(pygame.QUIT)]]
+            highlighted = []
+
+            def read_keycaps():
+                screen = pygame.display.get_surface()
+                highlighted.append([key for key, x in zip(('w', 'a', 's', 'd', 'space'), (16, 51, 86, 121, 156))
+                                    if screen.get_at((x+5, 205)) == pygame.Color('#60e9b0')])
+
+            with patch('game.load_policy') as load, patch('pygame.event.get', side_effect=events), \
+                    patch('pygame.display.flip', side_effect=read_keycaps), redirect_stdout(io.StringIO()):
+                load.return_value.act.side_effect = actions
+                run(args)
+
+            path = next(Path(tmp).glob('drive-*'))
+            with gzip.open(path/'frames.jsonl.gz', 'rt') as stream:
+                rows = [json.loads(line) for line in stream]
+            expected = [['a', 'w'], ['d', 's', 'space']] + [[]] * 7 + [['w']]
+            self.assertEqual([row['keys_held'] for row in rows], expected)
+            self.assertEqual([sorted(keys) for keys in highlighted[:3]], expected[:2] + [expected[1]])
+            self.assertEqual(highlighted[-2:], [[], ['w']])
+            self.assertEqual([row['actions'] for row in rows], [action.to_dict() for action in actions])
+            inputs = [json.loads(line) for line in (path/'inputs.jsonl').read_text().splitlines()]
+            held = set()
+            for frame, keys in enumerate(expected):
+                for event in (event for event in inputs if event.get('record_frame') == frame):
+                    self.assertEqual(event['source'], 'bot')
+                    if event['type'] == 'keydown':
+                        held.add(event['key'])
+                    else:
+                        held.remove(event['key'])
+                self.assertEqual(sorted(held), keys)
+            self.assertEqual((inputs[-2]['type'], inputs[-2]['key'], inputs[-2]['keys_held']),
+                             ('keyup', 'w', []))
 
     def test_explicit_pause_still_stops_bot(self):
         os.environ.setdefault('SDL_VIDEODRIVER', 'dummy')

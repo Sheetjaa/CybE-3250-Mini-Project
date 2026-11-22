@@ -43,7 +43,7 @@ The Python city uses a procedural street network with varied spacing, side
 streets, a perimeter ring and downtown, industrial, residential, commercial and
 park districts. All intersections are connected. The map size, pastel palette,
 isometric projection and fixed simulation steps are preserved. Traffic follows
-continuous central avenues; the demonstration bot keeps its central loop.
+continuous central avenues, and the built-in bot explores the full street network.
 It is not a byte-for-byte replay engine for old browser sessions.
 
 The CLI chooses a random city seed on each launch. Use `--seed 8224` (or the seed
@@ -71,8 +71,8 @@ PNG interval defaults to 0.2 simulated seconds; `--image-interval 0` saves every
 frame. Frames without a screenshot have `image: null` and still contain the
 entire world. Recording stops after 960 simulated seconds (16 minutes) by default;
 `--max-record-seconds 0` removes that limit. F9 starts another session. Recording
-data is streamed with fast gzip compression rather than accumulated in RAM or
-assembled into a ZIP. Disk use still grows with recording duration. Full-world state logs are large;
+streams gzip logs and uses low compression for lossless PNGs to reduce
+time spent encoding images. Full-world state logs are large;
 plan for hundreds of MiB per minute, plus PNGs, depending on the scene.
 
 Each row includes `frame`, `record_frame`, `simulation_time_s`, monotonic
@@ -163,12 +163,19 @@ The separate `--headless --bot` mode runs as fast as possible and defaults to
 3600 frames, which is useful for bounded training runs.
 
 `bot.py` defines `Policy.act(observation) -> simulation.Action` and a `BasicBot`.
-The bot follows a clockwise road loop using heading control and slows for nearby
-solid objects. Its target speeds are 120 world units/s on straights (about
-58 km/h on the HUD) and 45 in turns. Adjust `BasicBot.CRUISE_SPEED` and
-`BasicBot.TURN_SPEED` in `bot.py` to tune these targets; obstacle braking can
-lower them. It is a basic driving example, may wait behind traffic, and does
-not plan arbitrary routes or recover from every off-road position. R resets it.
+The bot randomly selects among untraveled road segments at each junction.
+When all adjacent roads have been driven, it takes a shortest route to an
+untraveled segment. Routes are repeatable for the same city seed and reset
+sequence. It keeps right and slows for turns and traffic. On open stretches it
+can pass slower traffic using a clear left lane, including across a junction
+when its route continues straight and there is room to merge back right.
+If it gets stuck, it backs up and tries another route. R resets exploration.
+
+Coverage counts unique street segments driven in either direction. Start the
+bot and recorder together with `python game.py --bot --record` to capture the
+exploration from the beginning. For a full-length headless image recording, use
+`python game.py --headless --render --bot --record --steps 57600`. The default
+headless run lasts one simulated minute, so use more steps for broad coverage.
 
 The observation is exactly the dictionary recorded in a frame. An action is:
 
@@ -199,6 +206,13 @@ is applied. That action advances the simulation to frame N+1. This makes rows
 direct observation/action pairs for imitation learning. Do not join sequences
 across resets, controller switches, or session boundaries. New recordings use
 schema 3 and differ from the legacy browser's schema 2.
+
+Bot frames label acceleration with `w`, braking or reverse with `s`, negative
+steering with `a`, positive steering with `d`, and handbrake with `space`.
+`keys_held` can contain several labels at once. Analog steering remains in
+`actions.steering`. Changes to bot inputs also appear in `inputs.jsonl` as
+`keydown` and `keyup` events with `source: "bot"` and the corresponding
+`record_frame` for in-frame changes. The desktop HUD highlights active controls.
 
 Read data with the standard library:
 
