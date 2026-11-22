@@ -23,8 +23,8 @@ Buildings that obscure the player's car become translucent automatically and
 return to full opacity when the car clears them. The effect also appears in
 recorded screenshots; collision footprints and scene labels stay the same.
 
-The Python recorder saves the complete world on every simulation frame, with
-car-relative object positions and velocities. Screenshots use a separate cadence.
+The Python recorder pairs each saved screenshot with the inputs and complete world
+state for that frame. Headless recordings without rendering save every simulation frame.
 In observations and recordings, `car.relative_position` is `(0, 0)` and every
 object's `relative_position` uses X forward and Y right from the car's center.
 See [PYTHON.md](PYTHON.md) for controls, the recording schema, headless mode and

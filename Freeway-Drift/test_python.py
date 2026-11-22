@@ -279,7 +279,7 @@ class BackgroundTests(unittest.TestCase):
         for bot in [False, True]:
             with self.subTest(bot=bot), tempfile.TemporaryDirectory() as tmp:
                 args = arguments(['--record', '--recordings', tmp, '--width', '320',
-                                  '--height', '240'] + (['--bot'] if bot else []))
+                                  '--height', '240', '--image-interval', '0'] + (['--bot'] if bot else []))
                 events = [
                     [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_w)],
                     [pygame.event.Event(pygame.WINDOWFOCUSLOST)],
@@ -304,7 +304,8 @@ class BackgroundTests(unittest.TestCase):
         os.environ.setdefault('SDL_VIDEODRIVER', 'dummy')
         import pygame
         with tempfile.TemporaryDirectory() as tmp:
-            args = arguments(['--bot', '--record', '--recordings', tmp, '--width', '320', '--height', '240'])
+            args = arguments(['--bot', '--record', '--recordings', tmp, '--width', '320', '--height', '240',
+                              '--image-interval', '0'])
             actions = [Action(accelerate=True, steering=-.25), Action(brake_reverse=True, steering=.75,
                                                                      handbrake=True)]
             actions.extend([Action()] * 7)
@@ -331,17 +332,32 @@ class BackgroundTests(unittest.TestCase):
             self.assertEqual(highlighted[-2:], [[], ['w']])
             self.assertEqual([row['actions'] for row in rows], [action.to_dict() for action in actions])
             inputs = [json.loads(line) for line in (path/'inputs.jsonl').read_text().splitlines()]
-            held = set()
-            for frame, keys in enumerate(expected):
-                for event in (event for event in inputs if event.get('record_frame') == frame):
-                    self.assertEqual(event['source'], 'bot')
-                    if event['type'] == 'keydown':
-                        held.add(event['key'])
-                    else:
-                        held.remove(event['key'])
-                self.assertEqual(sorted(held), keys)
-            self.assertEqual((inputs[-2]['type'], inputs[-2]['key'], inputs[-2]['keys_held']),
-                             ('keyup', 'w', []))
+            self.assertEqual([entry['keys_held'] for entry in inputs], expected)
+            self.assertEqual([entry['image'] for entry in inputs], [row['image'] for row in rows])
+
+    def test_rendered_recording_samples_only_frames_with_images(self):
+        os.environ.setdefault('SDL_VIDEODRIVER', 'dummy')
+        with tempfile.TemporaryDirectory() as tmp:
+            args = arguments(['--headless', '--render', '--bot', '--record', '--steps', '25',
+                              '--recordings', tmp, '--width', '320', '--height', '240'])
+            with patch('game.load_policy') as load, redirect_stdout(io.StringIO()):
+                load.return_value.act.side_effect = [
+                    Action(steering=1) if step % 12 else Action(accelerate=True) for step in range(25)
+                ]
+                run(args)
+            path = next(Path(tmp).glob('drive-*'))
+            with gzip.open(path/'frames.jsonl.gz', 'rt') as stream:
+                rows = [json.loads(line) for line in stream]
+            inputs = [json.loads(line) for line in (path/'inputs.jsonl').read_text().splitlines()]
+            self.assertEqual([row['frame'] for row in rows], [0, 12, 24])
+            self.assertEqual(len(inputs), len(rows))
+            self.assertEqual(len(list((path/'frames').glob('*.png'))), len(rows))
+            for row, entry in zip(rows, inputs):
+                self.assertEqual(entry['type'], 'sample')
+                self.assertEqual(entry['keys_held'], ['w'])
+                for key in ('frame', 'record_frame', 'image', 'actions', 'keys_held', 'epoch_ms'):
+                    self.assertEqual(entry[key], row[key])
+                self.assertTrue((path/entry['image']).is_file())
 
     def test_explicit_pause_still_stops_bot(self):
         os.environ.setdefault('SDL_VIDEODRIVER', 'dummy')

@@ -8,7 +8,7 @@ import sys
 import time
 
 from simulation import Action, DT, MODELS, World
-from recorder import DrivingRecorder
+from recorder import DEFAULT_MAX_RECORD_SECONDS, DrivingRecorder
 
 DRIVE_KEYS = {'w', 'a', 's', 'd', 'up', 'down', 'left', 'right', 'space'}
 
@@ -49,7 +49,8 @@ def arguments(argv=None):
     p.add_argument('--exclude-objects', default='',
                    help='comma-separated object types to omit from recorded world objects, e.g. tree,lamp,bench')
     p.add_argument('--image-interval', type=float, default=.2, help='seconds between PNGs; 0 = every frame')
-    p.add_argument('--max-record-seconds', type=float, default=960, help='simulation seconds; 0 = unlimited')
+    p.add_argument('--max-record-seconds', type=float, default=DEFAULT_MAX_RECORD_SECONDS,
+                   help='simulation seconds (default: %(default)s); 0 = unlimited')
     p.add_argument('--seed', type=int, default=None, help='repeat a city seed; default: a new random city')
     p.add_argument('--car', type=int, choices=range(3), default=0)
     p.add_argument('--no-traffic', action='store_true')
@@ -87,7 +88,7 @@ def run(args):
 
     def start_recording():
         rec = DrivingRecorder(args.recordings, world.observe(), args.image_interval,
-                             args.max_record_seconds, args.exclude_objects)
+                             args.max_record_seconds, args.exclude_objects, images_only=renderer is not None)
         print(f'Recording: {rec.path}', flush=True)
         return rec
 

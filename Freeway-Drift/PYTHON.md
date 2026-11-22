@@ -62,14 +62,15 @@ Each session streams into its own `recordings/drive-.../` directory:
 
 | File | Contents |
 | --- | --- |
-| `frames.jsonl.gz` | **Every simulated frame**, at 60 simulation frames/s, with complete world context and chosen actions |
+| `frames.jsonl.gz` | World context and chosen action for each screenshot, or every frame in state-only recordings |
 | `frames/*.png` | Optional world images, fitting 960 x 540; excludes HUD, minimap and detection overlay |
-| `inputs.jsonl` | Input transitions, controller/settings changes, reset and lifecycle events |
+| `inputs.jsonl` | One input sample per PNG, or input transitions and lifecycle events in state-only recordings |
 | `session.json` | Schema 3 metadata, initial/final state, counts and completion status |
 
 PNG interval defaults to 0.2 simulated seconds; `--image-interval 0` saves every
-frame. Frames without a screenshot have `image: null` and still contain the
-entire world. Recording stops after 960 simulated seconds (16 minutes) by default;
+frame. Rendered recordings save state and inputs only when a PNG is saved.
+Headless recordings without rendering save state every frame with `image: null`.
+Recording stops after 480 simulated seconds (8 minutes) by default;
 `--max-record-seconds 0` removes that limit. F9 starts another session. Recording
 streams gzip logs and uses low compression for lossless PNGs to reduce
 time spent encoding images. Full-world state logs are large;
@@ -79,8 +80,8 @@ Each row includes `frame`, `record_frame`, `simulation_time_s`, monotonic
 `elapsed_ms`, anchored Unix `epoch_ms`, `segment`, `keys_held`, `controller`,
 `actions`, `car`, `camera`, `settings`, `rng_state`, `collisions`, `scene`, and
 `world`. Wall time and simulation time are separate: interactive play advances
-one fixed step per loop, so under load the game slows instead of dropping state
-frames. Headless play runs as fast as possible.
+one fixed step per loop, so under load the game slows. Headless play runs as
+fast as possible.
 
 `world.objects` includes **every** building, tree, lamp, bench, traffic vehicle,
 fountain, particle and skid, including objects behind the car or outside the
@@ -156,7 +157,7 @@ bot_pid=$!
 kill "$bot_pid"
 ```
 
-Ctrl+C and SIGTERM finalize active recordings. The usual 16-minute simulation-time
+Ctrl+C and SIGTERM finalize active recordings. The usual 8-minute simulation-time
 recording limit still applies; use `--max-record-seconds 0` for unlimited recording.
 Use `--steps 3600` for a finite background run; `--steps 0` means no frame limit.
 The separate `--headless --bot` mode runs as fast as possible and defaults to
@@ -174,8 +175,9 @@ If it gets stuck, it backs up and tries another route. R resets exploration.
 Coverage counts unique street segments driven in either direction. Start the
 bot and recorder together with `python game.py --bot --record` to capture the
 exploration from the beginning. For a full-length headless image recording, use
-`python game.py --headless --render --bot --record --steps 57600`. The default
-headless run lasts one simulated minute, so use more steps for broad coverage.
+`python game.py --headless --render --bot --record --steps 28800`. The default
+headless run lasts one simulated minute. For broader coverage, increase both
+`--steps` and `--max-record-seconds`.
 
 The observation is exactly the dictionary recorded in a frame. An action is:
 
@@ -202,17 +204,18 @@ pixel-input model, add image preprocessing to the policy interface; the current
 policy contract is state-based.
 
 **Action alignment:** frame N is the observation **before** its recorded action
-is applied. That action advances the simulation to frame N+1. This makes rows
-direct observation/action pairs for imitation learning. Do not join sequences
+is applied. That action advances the simulation to frame N+1, and the next
+recorded sample can be several simulation frames later. Do not join sequences
 across resets, controller switches, or session boundaries. New recordings use
 schema 3 and differ from the legacy browser's schema 2.
 
 Bot frames label acceleration with `w`, braking or reverse with `s`, negative
 steering with `a`, positive steering with `d`, and handbrake with `space`.
 `keys_held` can contain several labels at once. Analog steering remains in
-`actions.steering`. Changes to bot inputs also appear in `inputs.jsonl` as
-`keydown` and `keyup` events with `source: "bot"` and the corresponding
-`record_frame` for in-frame changes. The desktop HUD highlights active controls.
+`actions.steering`. For image recordings, each `inputs.jsonl` sample includes
+its relative PNG path in `image`. State-only recordings log bot input changes
+as `keydown` and `keyup` events with `source: "bot"`. The desktop HUD
+highlights active controls.
 
 Read data with the standard library:
 

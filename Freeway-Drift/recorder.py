@@ -5,16 +5,20 @@ from pathlib import Path
 import time
 import uuid
 
+DEFAULT_MAX_RECORD_SECONDS = 480
+
 
 def dump(value):
     return json.dumps(value, separators=(',', ':'), allow_nan=False)
 
 
 class DrivingRecorder:
-    def __init__(self, root, initial, image_interval=.2, max_seconds=960, exclude_types=None):
+    def __init__(self, root, initial, image_interval=.2, max_seconds=DEFAULT_MAX_RECORD_SECONDS,
+                 exclude_types=None, *, images_only=False):
         if not all(math.isfinite(value) and value >= 0 for value in (image_interval, max_seconds)):
             raise ValueError('recording intervals must be finite and nonnegative')
         self.exclude_types = set(exclude_types or ())
+        self.images_only = images_only
         self.path = Path(root) / f'drive-{time.time_ns()}-{uuid.uuid4().hex[:6]}'
         (self.path / 'frames').mkdir(parents=True)
         self.frames = gzip.open(self.path / 'frames.jsonl.gz', 'wt', encoding='utf-8', compresslevel=1)
@@ -29,7 +33,8 @@ class DrivingRecorder:
         self.closed = False
         self.bot_keys = set()
         self.metadata = dict(schema_version=3, implementation='python', started_epoch_ms=self.epoch,
-            state_cadence='every simulation frame, including frames without images',
+            state_cadence='one row per saved image' if images_only else 'every simulation frame',
+            input_cadence='one sample per saved image' if images_only else 'input changes and lifecycle events',
             action_alignment='actions are chosen from this observation and applied to the next simulation step',
             bot_key_labels='w accelerates, s brakes or reverses, a/d indicate negative/positive steering, space is handbrake',
             coordinates='world units; radians; +forward along car heading; +right clockwise',
@@ -53,8 +58,8 @@ class DrivingRecorder:
         temporary.replace(self.path / 'session.json')
 
     def event(self, kind, **details):
-        if not self.closed:
-            self.events.write(dump(dict(**self.stamp(), type=kind, **details))+'\n')
+        if not self.closed and (not self.images_only or kind == 'sample'):
+            self.events.write(dump({**self.stamp(), 'type': kind, **details})+'\n')
             self.events.flush()
 
     def capture(self, observation, action, surface=None, keys=(), controller='manual'):
@@ -64,12 +69,15 @@ class DrivingRecorder:
         if self.max_seconds and elapsed >= self.max_seconds-1e-9:
             self.close('duration_limit', observation)
             return False
+        save_image = surface is not None and observation['simulation_time_s']+1e-9 >= self.next_image
+        if self.images_only and not save_image:
+            return False
         world = dict(observation['world'])
         if self.exclude_types:
             world['objects'] = [obj for obj in world['objects'] if obj.get('type') not in self.exclude_types]
         row = dict(observation, **self.stamp(), record_frame=self.count, actions=action.to_dict(),
                    keys_held=sorted(keys), controller=controller, image=None, world=world)
-        if surface is not None and observation['simulation_time_s']+1e-9 >= self.next_image:
+        if save_image:
             import pygame
             from PIL import Image
 
@@ -93,7 +101,11 @@ class DrivingRecorder:
             self.images += 1
             self.next_image = observation['simulation_time_s']+self.interval
         self.frames.write(dump(row)+'\n')
-        if controller != 'manual':
+        if self.images_only:
+            self.event('sample', **{key: row[key] for key in (
+                'record_frame', 'frame', 'segment', 'simulation_time_s', 'epoch_ms', 'elapsed_ms',
+                'image', 'keys_held', 'actions', 'controller')})
+        elif controller != 'manual':
             self.set_bot_keys(keys, record_frame=self.count)
         self.count += 1
         if self.count % 60 == 0:
@@ -101,6 +113,8 @@ class DrivingRecorder:
         return True
 
     def set_bot_keys(self, keys, **details):
+        if self.images_only:
+            return
         keys = set(keys)
         for key in sorted(self.bot_keys - keys):
             self.bot_keys.remove(key)

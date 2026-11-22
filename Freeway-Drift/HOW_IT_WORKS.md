@@ -204,19 +204,19 @@ Building transparency is part of the world surface and therefore appears in PNGs
 
 | Output | Contents |
 | --- | --- |
-| `frames.jsonl.gz` | One compressed JSON row per recorded simulation frame: state, relative positions, labels, action, controller, timing and optional image path |
-| `inputs.jsonl` | Control transitions and lifecycle events such as reset, pause and controller changes |
+| `frames.jsonl.gz` | State, labels, actions, and timing for each saved PNG or every frame in a state-only recording |
+| `inputs.jsonl` | One input sample per PNG, or control transitions and lifecycle events for state-only recordings |
 | `frames/*.png` | Screenshots at the requested image cadence, fitted within 960 × 540 without upscaling |
 | `session.json` | Schema 3 metadata, initial/final state, coordinate descriptions, capture counts and stop reason |
 
 The default screenshot interval is 0.2 simulated seconds; `--image-interval 0`
-captures every frame. Rows between screenshots still contain state and use
-`image: null`. Recording closes at 960 simulated seconds (16 minutes) by default. Use
+captures every frame. State-only recordings save every step with
+`image: null`. Recording closes at 480 simulated seconds (8 minutes) by default. Use
 `--max-record-seconds 0` for unlimited duration. Input timestamps use a monotonic
 elapsed clock anchored to Unix time; simulation time is stored separately.
 
-Resetting with R keeps the session open and increments `segment`. Changing
-controllers produces an event. Avoid building training sequences across resets,
+Resetting with R keeps the session open and increments `segment`. Each sample
+includes its active controller. Avoid building training sequences across resets,
 controller changes or sessions, and split training/validation by whole sessions.
 
 **Run modes and checks**
