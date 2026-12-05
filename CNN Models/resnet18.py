@@ -1,20 +1,19 @@
-"""Basic ResNet-18 setup for six-class image + world metadata classification.
+"""ResNet-18 setup for independent action prediction from images + world metadata.
 
-Run: python resnet18.py
-Run with pretrained weights: python resnet18.py --pretrained
+Click Run in your editor, or run: python resnet18.py
+Defaults: prepared data with the saved 2/3 training / 1/3 validation session split,
+5 epochs, pretrained weights, live curves and confusion matrices. No preprocessing.
+Shared defaults are in training_config.json. Use --help for overrides.
 """
 
-import argparse
-
-import torch
 from torch import nn
 
-from multimodal import ImageWorldClassifier, collate_world_batch, demo_metadata, move_metadata
+from multimodal import ImageWorldClassifier
 from torchvision import transforms
 from torchvision.models import resnet18, ResNet18_Weights
 
 
-NUM_CLASSES = 6
+NUM_CLASSES = 4
 IMAGE_SIZE = 224
 LEARNING_RATE = 1e-4
 
@@ -43,45 +42,8 @@ def get_transform():
 
 
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--pretrained", action="store_true",
-                        help="Download/use pretrained ImageNet weights.")
-    args = parser.parse_args()
-
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    schema, observation = demo_metadata()
-    model = build_model(pretrained=args.pretrained, metadata_schema=schema).to(device)
-
-    # Typical setup for training (no training loop included).
-    criterion = nn.CrossEntropyLoss()
-    optimizer = torch.optim.AdamW(model.parameters(), lr=LEARNING_RATE)
-
-    # Test with two dummy RGB images and synthetic world metadata.
-    model.eval()
-    images = torch.randn(2, 3, IMAGE_SIZE, IMAGE_SIZE, device=device)
-    _, metadata, labels = collate_world_batch([
-        (images[0].cpu(), schema.encode(observation), 0),
-        (images[1].cpu(), schema.encode(observation), 1),
-    ])
-    metadata = move_metadata(metadata, device)
-    labels = labels.to(device)
-
-    with torch.inference_mode():
-        logits = model(images, metadata)
-        loss = criterion(logits, labels)
-        predictions = logits.argmax(dim=1)
-
-    assert logits.shape == (2, NUM_CLASSES)
-    print("Model: ResNet-18")
-    print("Device:", device)
-    print("Parameters:", sum(p.numel() for p in model.parameters()))
-    print("Output shape:", logits.shape)
-    print("Example loss:", loss.item())
-    print("Predicted class indices:", predictions.tolist())
-
-    # Before actual training, call model.train() and use your DataLoader.
-    # CrossEntropyLoss expects raw logits and integer class indices.
-    # Keep the class-to-index mapping consistent across all models.
+    from cnn_training import main as train
+    train("resnet18")
 
 
 if __name__ == "__main__":

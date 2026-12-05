@@ -1,0 +1,16 @@
+{
+  "recordings": "Freeway-Drift/recordings",
+  "data": "processed_full_actions_recovered",
+  "storage_mode": "linked",
+  "reuse_metadata_from": "processed_full_actions",
+  "runs": "runs",
+  "epochs": 5,
+  "batch_size": 8,
+  "learning_rate": 0.0001,
+  "validation_fraction": 0.3333333333333333,
+  "seed": 42,
+  "threads": 4,
+  "pretrained": true,
+  "live_plots": true,
+  "log_every": 8
+}

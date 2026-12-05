@@ -1,0 +1,55 @@
+[
+  {
+    "session": "drive-1796266228846401238-4b2559",
+    "source": "/home/sheetjaa/Documents/Gitlab/3250_labs/MasterFile/CybE-3250-Mini-Project/Freeway-Drift/recordings/drive-1796266228846401238-4b2559/frames.jsonl.gz",
+    "original_preserved": true,
+    "status": "verified_prefix",
+    "training_ready": true,
+    "frames_file": "frames.recovered.jsonl.gz",
+    "original_frames_file": "frames.jsonl.gz",
+    "source_stream_complete": false,
+    "source_error": "EOFError: Compressed file ended before the end-of-stream marker was reached",
+    "original_completion_unknown": true,
+    "verified_rows": 1490,
+    "verified_images": 1490,
+    "unpaired_images": 910,
+    "source_sha256": "889cef6e50cc01a653d47d8b35ef560887cbe7d44597d30669a903e8ccbe2027",
+    "recovered_sha256": "cd76ee77d8d5ab413d6556eb09e4850cd5a4d9a5ba9c473b06f2ae07cfb74dda",
+    "first": {
+      "record_frame": 0,
+      "simulation_time_s": 8.866666666666687,
+      "epoch_ms": 1796266228886.4846,
+      "elapsed_ms": 39.57657700084383,
+      "image": "frames/00000000.png"
+    },
+    "last": {
+      "record_frame": 1489,
+      "simulation_time_s": 306.6666666667164,
+      "epoch_ms": 1796266591416.0828,
+      "elapsed_ms": 362569.1748650024,
+      "image": "frames/00001489.png"
+    }
+  },
+  {
+    "session": "drive-1796267796926874569-411362",
+    "source": "/home/sheetjaa/Documents/Gitlab/3250_labs/MasterFile/CybE-3250-Mini-Project/Freeway-Drift/recordings/drive-1796267796926874569-411362/frames.jsonl.gz",
+    "original_preserved": true,
+    "status": "verified_snapshots",
+    "training_ready": true,
+    "frames_file": "frames.recovered.jsonl.gz",
+    "original_frames_file": "frames.jsonl.gz",
+    "source_error": "Invalid gzip header; recovered exact matching saved snapshots only",
+    "source_stream_complete": false,
+    "verified_rows": 1,
+    "verified_images": 1,
+    "unpaired_images": 2399,
+    "source_sha256": "e9c7c9d2b63560ff715dc7299a644e1632519fef2be4f10b968d76e2a3a94f9f",
+    "recovered_sha256": "b833fff72cbccd5bea58ef00b4627b86285caa31481a0c67718c932db4994dc8",
+    "original_metadata_sha256": "0348df1e2b25be693831ce1b83a6161fe1a030e2ae55d75a734329bbca8b60de",
+    "original_input_log_sha256": "4316a77c5bf5865f05f7eade44bbb74217b4b2766f7a6526cfa914b025385f8c",
+    "original_frame_count": 2400,
+    "recovered_record_frames": [
+      0
+    ]
+  }
+]

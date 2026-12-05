@@ -23,7 +23,10 @@ def collate_world_batch(samples):
                 categorical[index, :count] = torch.tensor(row["categorical"], dtype=torch.long)
                 mask[index, :count] = True
         metadata[section] = dict(numeric=numeric, categorical=categorical, mask=mask)
-    return torch.stack(images), metadata, torch.tensor(labels, dtype=torch.long)
+    targets = torch.tensor(labels, dtype=torch.float32)
+    if targets.ndim != 2 or targets.shape[1] != 4:
+        raise ValueError("Expected four independent action targets per frame")
+    return torch.stack(images), metadata, targets
 
 
 def move_metadata(metadata, device):
@@ -71,7 +74,7 @@ class WorldEncoder(nn.Module):
 
 
 class ImageWorldClassifier(nn.Module):
-    def __init__(self, image_encoder, image_features, metadata_schema, num_classes=6):
+    def __init__(self, image_encoder, image_features, metadata_schema, num_classes=4):
         super().__init__()
         if isinstance(metadata_schema, dict):
             metadata_schema = WorldSchema.from_dict(metadata_schema)

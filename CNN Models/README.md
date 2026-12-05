@@ -1,135 +1,148 @@
-# Training the CNNs with images and world metadata
+# Train the CNNs on the prepared driving dataset
 
-All four models now combine CNN image features with a shared metadata network.
-Call them with `model(images, metadata)`. The six output labels are unchanged.
+For the detailed manual collection, processing, architecture, and training walkthrough,
+see [From manual driving recordings to trained CNN models](../DATA_COLLECTION_TO_TRAINING.md).
 
-From the project root, using your Python environment with Pillow installed:
+Open `efficientnet_b0.py`, `resnet18.py`, `mobilenetv3.py`, or `convnext_tiny.py`
+and click **Run Python File**. All four use the same training loop and graphs.
+The workspace VS Code launch menu also has a training entry for each model.
+
+The scripts load the existing `processed_full_actions_recovered` export.
+They never export data, scan source recordings, recover recordings, or run a
+full per-frame preflight. A missing/incompatible export produces a clear error
+rather than starting preprocessing. Startup reads the saved manifest once,
+loads the schema/model, and starts training. Images and world data are read
+batch by batch when used.
+
+## Five training epochs, then one validation pass
+
+Each Run performs this sequence:
+
+1. Train every batch in training epoch 1.
+2. Repeat for training epochs 2 through 5, updating weights throughout.
+3. Save the trained model as `final.pt` before evaluating validation data.
+4. Run one full validation pass with `model.eval()` and gradients disabled.
+5. Save final validation metrics, curves, confusion matrices, and checkpoint.
+
+Validation does not run between training epochs. The current prepared export
+has 32,690 training frames from 14 sessions and 14,401 validation frames from
+7 sessions. These saved session assignments are preserved; scripts do not
+resplit the data.
+
+Training follows the labs' batch update pattern: switch to training mode,
+clear gradients, compute loss, backpropagate, and update with the optimizer.
+Loss/accuracy accumulate by sample count. This configuration defers validation
+until all requested training epochs are finished.
+
+Shared defaults are in `CNN Models/training_config.json`: **5 epochs**, batch
+size 8, AdamW learning rate `1e-4`, seed 42, and pretrained ImageNet weights.
+Preprocessing settings retained for separate data utilities are not used by
+CNN startup. Edit the training settings or override them on the command line:
 
 ```bash
-python "CNN Models/process_recordings.py" --allow-incomplete --dry-run
-python "CNN Models/process_recordings.py" --allow-incomplete
+python -u "CNN Models/efficientnet_b0.py"
+python -u "CNN Models/resnet18.py"
+python -u "CNN Models/mobilenetv3.py"
+python -u "CNN Models/convnext_tiny.py"
 ```
 
-The defaults read `Freeway-Drift/recordings` and create `processed_recordings`.
-Use `--recordings PATH` and `--output PATH` to change these. An existing output
-directory is never overwritten. Source recordings are left intact.
-To replace an earlier image-only export, choose a new directory, for example
-`--output processed_world_recordings`, and pass that path to the loaders.
+Use the workspace PyTorch environment (`../.venv/bin/python` from the project
+root). `--data PATH` selects another existing version 3 export. `--epochs`,
+`--batch-size`, `--lr`, `--no-pretrained`, `--output`, and `--no-live-plots` remain
+available. No training command performs data preparation, including when the
+configured export is absent. Data utilities remain available separately in
+`process_recordings.py` and `repair_recordings.py`.
 
-`--allow-incomplete` includes unfinished sessions and recovers complete JSON rows
-from an interrupted gzip file. Finish recording first for a stable export.
-Without this option, unfinished sessions are skipped. The default validation
-split needs at least two usable recordings. For a single recording or training
-data only, use `--val-fraction 0`.
+## Independent driving actions
 
-Each saved screenshot is paired with `keys_held` from its own frame row. Rows
-without screenshots, missing files, duplicate image references, and unsupported
-key combinations are counted in `summary.json`. Unreadable images or malformed
-rows stop the export with an error. `--dry-run` checks metadata and file existence;
-image decoding happens during export.
+Images and full world observations are model inputs. Recorded keys are the
+four independent binary targets, in this fixed order:
 
-The six labels follow the order stored in `best_keypress_model.pt`:
-
-| Index | Label | Exact held keys |
+| Output | Action | Keys |
 | --- | --- | --- |
-| 0 | left | a |
-| 1 | right | d |
-| 2 | accelerate | w |
-| 3 | brake | s |
-| 4 | left+accelerate | a+w |
-| 5 | right+accelerate | d+w |
+| 0 | left | A or Left Arrow |
+| 1 | right | D or Right Arrow |
+| 2 | accelerate | W or Up Arrow |
+| 3 | brake/reverse | S or Down Arrow |
 
-Arrow keys are aliases for WASD. Idle, handbrake, steering while braking, and
-other combinations have no exact match among these six classes and are skipped.
-Raw keys and source paths are preserved in `manifest.jsonl` for auditing.
+W+A produces `[1, 0, 1, 0]`: both acceleration and left are active. Up+Right
+produces `[0, 1, 1, 0]`. Steering while braking is represented; idle is
+`[0, 0, 0, 0]`. Aliases are deduplicated. Handbrake/unknown-key frames were
+excluded during export because these four outputs cannot represent them.
 
-Each PNG also has a matching `.json.gz` containing its full observation, including
-the entire `world`, car state, camera, scene labels/zones, settings, viewport, and
-simulation state. Recorder fields such as actions, held keys, controller, image
-paths, capture dimensions, and wall-clock timestamps are excluded from model
-inputs. Current `car.steer` remains an input: it is physical state observed before
-the recorded action is applied. Metadata is paired by the original JSONL row,
-never by nearest timestamp.
+Models return four raw logits. Training uses binary cross-entropy with logits;
+inference uses `torch.sigmoid(logits) >= 0.5` independently for each action.
+The earlier six-class exports/checkpoints are incompatible and are left intact.
 
-The metadata branch processes five sections: context, objects, city roads, city
-blocks, and city districts. Context contains all remaining nested fields,
-including bounds, park, road configuration, street coordinates, and car/scene
-state. Each entity's numeric fields get signed `log1p` scaling and a presence
-flag. String fields use learned embeddings with per-field vocabularies. Fields
-and vocabularies are fitted on training observations only and saved in
-`metadata_schema.json`. Unseen string values use an unknown token; previously
-unseen non-null field paths or numeric/string type changes raise a descriptive
-error so that fields cannot silently disappear. New schemas require retraining.
+## Graphs and saved results
 
-All recorded entities are included, including off-screen, inactive, and
-decorative objects. Batches pad to their largest entity count and use masks.
-Each entity network is followed by masked mean/max pooling and an entity count,
-so list order does not matter and there is no fixed object cutoff. Pooling is a
-learned summary, rather than a lossless world reconstruction. Metadata explicitly
-excluded when recording cannot be recovered by the exporter. Full-world batches
-use more RAM and computation; lower `batch_size` if needed.
+Each Run creates a new `runs/<model_name>/<timestamp>/` directory and preserves
+previous runs. It contains:
 
-Images are converted to RGB and resized to 224×224 with bilinear interpolation.
-Normalization is applied when loading, using the ImageNet mean/std already used
-by all four model files. The older saved checkpoint used 128×128 and different
-normalization; this export targets the four current model definitions. Existing
-image-only checkpoints do not match the new architecture; retrain these models.
+- `final.pt`: the epoch-5 model, optimizer state, metadata schema, action order,
+  prediction threshold, configuration, and metrics. It is saved before final
+  validation and updated afterward with the validation result. If validation
+  fails, the pre-validation trained checkpoint is retained.
+- `config.json`: the actual run settings, dataset summary, validation schedule,
+  and per-action majority baseline.
+- `history.json`: five training entries; validation is `null` until the last
+  entry receives the final validation result. It updates after every epoch.
+- `training_curves.png`: running training loss and per-action accuracy across
+  epochs, plus a single final validation point at epoch 5. There is no fabricated
+  validation curve for epochs that were not evaluated.
+- `confusion_matrix.png`: four binary confusion matrices for training and four
+  for final validation. Training counts come from predictions collected during
+  the final training epoch while weights were being updated.
 
-Whole recordings are shuffled with `--seed 42` and split into training and
-validation (approximately 80/20 by session count). `--test-fraction 0.2` adds a
-test split, requiring at least three usable sessions. Neighboring frames from
-one recording always stay together. Each split has all six numbered class
-folders, even when some classes have no examples; warnings report missing
-classes. Session grouping does not guarantee every class appears in every split.
+There is one final model evaluation; the trainer does not select an epoch by
+validation loss or write a new `best.pt`. Earlier runs' best checkpoints and
+plots are preserved. Checkpoint writes use a temporary file and replace the
+previous trained checkpoint only when the write succeeds.
 
-Use the same exported data for each model. In a training script inside
-`CNN Models`, load batches with:
+Per-action accuracy is the fraction of correct pressed/not-pressed decisions
+across the four actions. Exact-match accuracy requires all four actions to be
+correct for a frame. Metrics also include per-action precision, recall, F1,
+and positive/negative support. Confusion matrix rows are actual states and
+columns are predicted states; each cell shows a count and row percentage.
+Absent rows display `n/a`.
 
-```python
-from process_recordings import get_dataloaders, LABEL_NAMES
-from resnet18 import build_model, get_transform
-from world_metadata import WorldSchema
-from multimodal import move_metadata
-import torch
+`--log-every 8` controls batch refreshes; first/last batches and approximately
+five-second intervals also print progress. Loss, accuracy, elapsed time, and ETA
+appear in the terminal. Graphs appear inline in Jupyter or in windows with a
+graphical Matplotlib backend. Headless runs save updating PNGs instead. Close
+plot windows when training is complete to return to the terminal.
 
-data_dir = "processed_recordings"  # Path relative to your working directory.
-schema = WorldSchema.load(f"{data_dir}/metadata_schema.json")
-loaders = get_dataloaders(data_dir, batch_size=8, transform=get_transform())
-device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-model = build_model(pretrained=False, metadata_schema=schema).to(device)
-optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4)
-model.train()
-for images, metadata, labels in loaders["train"]:
-    images, labels = images.to(device), labels.to(device)
-    metadata = move_metadata(metadata, device)
-    optimizer.zero_grad()
-    logits = model(images, metadata)
-    loss = torch.nn.functional.cross_entropy(logits, labels)
-    loss.backward()
-    optimizer.step()
+## Prepared data details
 
-# Save the schema with the weights: its field/vocabulary ordering is part of
-# the model. Reuse this same schema at validation and inference time.
-torch.save({"model_state": model.state_dict(),
-            "metadata_schema": model.metadata_schema,
-            "label_names": LABEL_NAMES}, "image_world_model.pt")
-```
+The export includes `manifest.jsonl`, `summary.json`, `metadata_schema.json`,
+and image/world pairs for the saved splits. Normal startup loads this index
+once and checks its action format/counts without opening all frame files.
+PNG links retain original resolution; each batch converts RGB, resizes to
+224x224 with bilinear interpolation, and applies ImageNet normalization.
+Unchanged metadata files and original images are hard-linked to avoid another
+full disk copy. Treat linked files as read-only. Cross-filesystem references
+must remain available if hard links were unavailable during export.
 
-The loader requires PyTorch and torchvision. Use the corresponding import for
-the other models. Batches contain normalized float images shaped
-`[N, 3, 224, 224]`, a nested dictionary of metadata tensors/masks, and integer class
-labels. `--pretrained` on the model smoke examples initializes the image backbone
-from ImageNet; the new metadata/fusion layers still require training. The model
-scripts run a synthetic forward pass, while the example above shows training.
+Metadata retains full world objects, city roads/blocks/districts, and
+context/car/camera/scene state. Targets (`keys_held`, `actions`) and recorder
+bookkeeping are excluded from model inputs. The schema was fitted only on the
+saved training sessions. Numeric fields use signed `log1p` and presence flags;
+strings use embeddings and per-field vocabularies. Unseen strings map to an
+unknown token; unseen non-null field paths and type changes raise errors.
+Entity lists pad within each batch with masks and no object cutoff.
 
-For live inference, use `observation_metadata(recorded_or_live_observation)`,
-then `schema.encode(...)` and `collate_world_batch([(image_tensor, encoded, 0)])`.
-The placeholder label is ignored at inference. Use `model.eval()` and
-`torch.inference_mode()` along with the same image transform. Load weights by
-building the chosen model with the checkpoint's `metadata_schema` and then
-calling `model.load_state_dict(checkpoint["model_state"])`.
+Two damaged recordings have explicit partial recoveries: 1,490 verified rows
+from `drive-1796266228846401238-4b2559`, and one exactly matched saved snapshot
+from `drive-1796267796926874569-411362`. Their damaged originals remain intact.
+See `recording_recovery_report.json` for hashes, provenance, and unrecoverable
+frame counts. No recovery code runs when a CNN script is launched.
 
-Run the preprocessing checks with:
+Model calls are `model(images, metadata)`. Targets are float tensors `[N, 4]`.
+For inference, build the chosen architecture with the checkpoint's metadata
+schema, load `model_state`, call `model.eval()`, reuse the image transform,
+and threshold sigmoid probabilities under `torch.inference_mode()`.
+
+Run the setup/metrics/plot checks without training a real model:
 
 ```bash
 python -m unittest discover -s "CNN Models" -p "test_*.py"
