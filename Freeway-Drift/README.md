@@ -7,6 +7,42 @@ The main chart is also available as [Mermaid source](game-flow.mmd).
 Run `python game.py` for manual play or `python game.py --bot` for the basic bot.
 Install dependencies with `python -m pip install -r requirements.txt`.
 
+To drive with the trained EfficientNet-B0 model, run from this directory:
+
+During normal manual play (`python game.py`), press **M** to load the latest
+trained EfficientNet and hand it control. Press **M** again to return to manual
+driving. The HUD shows **MODEL** while it controls the car. The model loads once,
+on first use. You can also start directly in model control:
+
+```bash
+python game.py --efficientnet
+```
+
+This selects the latest `../runs/efficientnet_b0/*/final.pt` checkpoint. To select
+a specific run or test without opening a window:
+
+```bash
+python game.py --efficientnet --checkpoint ../runs/efficientnet_b0/20261204_203620_130002/final.pt
+python game.py --efficientnet --headless --steps 600 --seed 8224
+```
+
+Use the project Python environment with PyTorch, torchvision, Pillow and pygame-ce
+installed (the project's `pytorch` extra supplies PyTorch and torchvision).
+Inference uses the training image transform and the checkpoint's full-world metadata
+schema. It renders the scene even when headless, without adding the HUD to the
+model input. Four independent predictions control left, right, acceleration and
+braking; opposing steering predictions cancel as they do on the keyboard.
+New checkpoints save a calibrated threshold for each action; older checkpoints
+default to their saved scalar threshold (normally 0.5). Override all four with
+`--threshold 0.6`. During model control the HUD shows each action's
+`probability/threshold`.
+`--device auto` selects CUDA when available, otherwise CPU; `--device cpu` forces
+CPU and `--threads 4` sets its inference thread count. Inference runs every frame,
+so gameplay speed depends on the machine. **B** toggles manual/model control.
+Driving quality depends on the trained checkpoint; this policy applies its
+predictions directly. The older `best_keypress_model.pt` uses another architecture
+and cannot be used with this option.
+
 The default player car is a red Ferrari-inspired sports car with a low body,
 dark cockpit, alloy wheels and yellow nose badge. Press **1** to select it
 after switching cars. Its driving physics use the original default tuning.

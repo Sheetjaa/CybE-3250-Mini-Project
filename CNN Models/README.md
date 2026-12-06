@@ -7,6 +7,49 @@ Open `efficientnet_b0.py`, `resnet18.py`, `mobilenetv3.py`, or `convnext_tiny.py
 and click **Run Python File**. All four use the same training loop and graphs.
 The workspace VS Code launch menu also has a training entry for each model.
 
+## EfficientNet driving improvements
+
+Run `efficientnet_b0.py` as before. New EfficientNet runs automatically:
+
+- Weight positive actions by `negative / positive` counts from the training
+  manifest, bounded to 1–20, so rare braking examples have more influence.
+- Exclude frame/time, segment, RNG state, collision count, city seeds and current
+  steering from metadata. The filtered schema is saved with the checkpoint and
+  reused by the game. Existing exports can be reused without preprocessing.
+- After all training epochs, use the single validation pass to select a separate
+  threshold for each action by F1 over 0.05–0.95. Save `thresholds.json` and the
+  thresholds in `final.pt`. The game applies them automatically. A CLI
+  `--threshold` overrides all four for experiments.
+
+`history.json` retains fixed-0.5 metrics and adds `val.calibrated` metrics.
+Calibrated scores use the same validation data that selected the thresholds;
+they are tuning scores, not independent test results. Other CNN training defaults
+are unchanged. Old checkpoints still use their saved scalar threshold.
+
+From the project root, train and then check recorded frames through the same
+preprocessing, metadata encoder and prediction path used by the game:
+
+```bash
+../.venv/bin/python "CNN Models/efficientnet_b0.py"
+../.venv/bin/python "CNN Models/evaluate_efficientnet.py" --limit 200
+```
+
+The evaluator selects the latest checkpoint by default. Use `--checkpoint PATH`
+to select a run, `--limit 0` for all validation frames, and `--output PATH` for a
+JSON report. This measures recorded-frame prediction, not driving performance.
+In the game, press **M** for model control; the HUD shows each action's
+`probability/threshold` to help explain hesitation, steering and braking.
+
+Recovery examples still need to be recorded: use **F9** to record manual driving,
+including starts, braking before corners, and recovery from off-center positions.
+Stop recording with **F9**. Prepare a new export separately when adding those
+sessions; training does not scan or rebuild the dataset. Use fresh held-out city
+seeds to check collisions, stalls and distance traveled after retraining. These
+training changes do not guarantee successful closed-loop driving.
+
+All four CNNs train on the CPU. Startup prints `Using device: cpu`, and each
+run records `"device": "cpu"` in `config.json`. No GPU setup is required.
+
 The scripts load the existing `processed_full_actions_recovered` export.
 They never export data, scan source recordings, recover recordings, or run a
 full per-frame preflight. A missing/incompatible export produces a clear error

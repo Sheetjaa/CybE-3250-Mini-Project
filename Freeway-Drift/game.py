@@ -38,6 +38,11 @@ def arguments(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--bot', action='store_true', help='start with the policy controlling the car')
     p.add_argument('--policy', default='bot:BasicBot', help='importable module:ClassName with act(observation)')
+    p.add_argument('--efficientnet', action='store_true', help='drive with the trained EfficientNet model')
+    p.add_argument('--checkpoint', type=Path, help='EfficientNet checkpoint (default: latest trained run)')
+    p.add_argument('--device', choices=('auto', 'cpu', 'cuda'), default='auto', help='EfficientNet inference device')
+    p.add_argument('--threshold', type=float, help='override the checkpoint action probability threshold')
+    p.add_argument('--threads', type=int, default=4, help='PyTorch CPU inference threads')
     p.add_argument('--headless', action='store_true', help='run without a display or real-time throttling')
     p.add_argument('--background', action='store_true',
                    help='run the bot without a window at real-time speed until interrupted')
@@ -58,6 +63,15 @@ def arguments(argv=None):
     p.add_argument('--width', type=int, default=1100)
     p.add_argument('--height', type=int, default=760)
     args = p.parse_args(argv)
+    if args.checkpoint is not None:
+        args.efficientnet = True
+    if args.efficientnet:
+        args.bot = True
+        args.policy = 'efficientnet_bot:EfficientNetBot'
+    if args.threshold is not None and not 0 < args.threshold < 1:
+        p.error('threshold must be between 0 and 1')
+    if args.threads < 1:
+        p.error('threads must be positive')
     if args.seed is None:
         args.seed = secrets.randbits(32)
     if args.background:
@@ -77,7 +91,12 @@ def arguments(argv=None):
 def run(args):
     world = World(args.seed, args.car, not args.no_traffic, args.lookahead)
     print(f'City seed: {world.seed}', flush=True)
-    policy = load_policy(args.policy)
+    if args.efficientnet:
+        from efficientnet_bot import EfficientNetBot
+        policy = EfficientNetBot(args.checkpoint, args.device, args.threshold, args.threads)
+    else:
+        policy = load_policy(args.policy)
+    model_policy = policy if args.efficientnet else None
     bot = args.bot
     recorder = None
     renderer = screen = None
@@ -93,7 +112,7 @@ def run(args):
         return rec
 
     try:
-        if not args.headless or args.render:
+        if not args.headless or args.render or getattr(policy, 'requires_render', False) is True:
             if args.headless:
                 import os
                 os.environ.setdefault('SDL_VIDEODRIVER', 'dummy')
@@ -163,14 +182,30 @@ def run(args):
                                           world.traffic_on, world.lookahead)
                             world.segment = segment
                             print(f'City seed: {world.seed}', flush=True)
-                        elif key == 'b':
+                        elif key in {'b', 'm'}:
+                            if key == 'm':
+                                if model_policy is None:
+                                    from efficientnet_bot import EfficientNetBot
+                                    try:
+                                        model_policy = EfficientNetBot(args.checkpoint, args.device,
+                                                                       args.threshold, args.threads)
+                                    except (ImportError, OSError, ValueError, RuntimeError, KeyError) as exc:
+                                        print(f'Cannot enable EfficientNet: {exc}', flush=True)
+                                        continue
+                                switching_to_model = policy is not model_policy
+                            else:
+                                switching_to_model = False
                             if recorder and not recorder.closed:
                                 if bot:
                                     recorder.set_bot_keys(())
                                 elif keys:
                                     recorder.event('release_all', reason='controller')
-                            bot = not bot
+                            bot = True if switching_to_model else not bot
+                            if key == 'm':
+                                policy = model_policy
+                                args.policy = 'efficientnet_bot:EfficientNetBot'
                             keys.clear()
+                            print(f'Control: {args.policy if bot else "manual"}', flush=True)
                             if recorder:
                                 recorder.event('controller', controller=args.policy if bot else 'manual')
                         elif key == 't':
@@ -196,7 +231,11 @@ def run(args):
             surface = renderer.draw(observation, world.model) if renderer else None
             display_keys = ()
             if not paused:
-                action = policy.act(observation) if bot else manual_action(keys)
+                if bot:
+                    action = (policy.act_frame(observation, surface)
+                              if getattr(policy, 'requires_render', False) is True else policy.act(observation))
+                else:
+                    action = manual_action(keys)
                 if not isinstance(action, Action):
                     raise TypeError('policy.act must return simulation.Action')
                 if bot or screen is not None:
@@ -206,6 +245,10 @@ def run(args):
                                      args.policy if bot else 'manual')
             if screen is not None:
                 screen.blit(surface, (0, 0))
+                renderer.controller_name = 'MODEL' if policy is model_policy else 'BOT'
+                renderer.model_probabilities = (getattr(model_policy, 'probabilities', {})
+                                                if policy is model_policy else {})
+                renderer.model_thresholds = getattr(model_policy, 'threshold', 0.5)
                 renderer.overlay(screen, observation, bot, paused,
                                  recorder is not None and not recorder.closed, detections, display_keys)
                 pygame.display.flip()

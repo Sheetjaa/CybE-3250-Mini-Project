@@ -293,13 +293,20 @@ class Renderer:
         speed = math.hypot(observation['car']['vx'], observation['car']['vy'])
         lines = [f'FREEWAY DRIFT   {speed*.48:.0f} km/h   {observation["car"]["model"]}',
                  'WASD / arrows: drive   Space: handbrake   R: reset   Esc: pause',
-                 'B: bot   F9: record   T: traffic   G: zones   1/2/3: car   N: new city',
-                 f'{"BOT" if bot else "MANUAL"}   {"PAUSED" if paused else "DRIVING"}   {"RECORDING" if recording else ""}   City {self._city["seed"]}']
+                 'M: model   B: bot toggle   F9: record   T: traffic   G: zones   1/2/3: car   N: new city',
+                 f'{getattr(self, "controller_name", "BOT") if bot else "MANUAL"}   {"PAUSED" if paused else "DRIVING"}   {"RECORDING" if recording else ""}   City {self._city["seed"]}']
         for i, line in enumerate(lines):
             previous = self._hud.get(i)
             if previous is None or previous[0] != line:
                 self._hud[i] = (line, self.font.render(line, True, '#f5f3e9', '#273e36'))
             screen.blit(self._hud[i][1], (16, 16+i*25))
+        probabilities = getattr(self, 'model_probabilities', {})
+        if bot and isinstance(probabilities, dict) and probabilities:
+            thresholds = self.model_thresholds
+            text = 'Model: ' + '  '.join(
+                f'{name} {value:.2f}/{(thresholds[name] if isinstance(thresholds, dict) else thresholds):.2f}'
+                for name, value in probabilities.items())
+            screen.blit(self.font.render(text, True, '#f5f3e9', '#273e36'), (16, 116))
         highlighted = self._highlighted_keys(observation, keys, bot, paused)
         x, y = 16, self.size[1]-40
         for key in ('w', 'a', 's', 'd', 'space'):

@@ -28,6 +28,7 @@ The repository's existing `.venv` already has Pygame available. From the reposit
 | N | Generate a new city; close the active recording |
 | Escape | Pause/resume; pausing closes the active recording |
 | B | Switch between manual and bot control |
+| M | Load trained EfficientNet and toggle model/manual control |
 | F9 | Start/stop recording |
 | T | Toggle traffic |
 | G | Toggle local occupancy zones |

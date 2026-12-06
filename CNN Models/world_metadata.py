@@ -75,6 +75,19 @@ class WorldSchema:
 
     def __init__(self):
         self.fields = {section: {} for section in SECTIONS}
+        self.excluded_paths = {section: set() for section in SECTIONS}
+
+    def driving_schema(self):
+        """Exclude recording identity/history and steering persistence shortcuts."""
+        schema = self.from_dict(self.to_dict())
+        schema.excluded_paths['context'].update({
+            '/frame', '/simulation_time_s', '/segment', '/rng_state', '/collisions',
+            '/settings/seed', '/world/city/seed', '/car/steer',
+        })
+        for section, paths in schema.excluded_paths.items():
+            for path in paths:
+                schema.fields[section].pop(path, None)
+        return schema
 
     def observe(self, metadata):
         for section, records in split_metadata(metadata).items():
@@ -95,7 +108,9 @@ class WorldSchema:
         return schema
 
     def to_dict(self):
-        return {"version": SCHEMA_VERSION, "sections": {
+        return {"version": SCHEMA_VERSION,
+                "excluded_paths": {section: sorted(paths) for section, paths in self.excluded_paths.items()},
+                "sections": {
             section: {path: {"numeric": field["numeric"],
                              "categories": sorted(field["categories"])}
                       for path, field in sorted(fields.items())}
@@ -106,6 +121,8 @@ class WorldSchema:
         if data.get("version") != SCHEMA_VERSION or set(data.get("sections", {})) != set(SECTIONS):
             raise ValueError("Unsupported world metadata schema")
         schema = cls()
+        schema.excluded_paths = {section: set(data.get('excluded_paths', {}).get(section, []))
+                                 for section in SECTIONS}
         schema.fields = {
             section: {path: {"numeric": field["numeric"], "categories": set(field["categories"])}
                       for path, field in fields.items()}
@@ -136,7 +153,8 @@ class WorldSchema:
             numeric_paths, category_paths, vocabularies, _ = self.layout(section)
             numbers, categories = [], []
             for record in records:
-                leaves = dict(flatten(record))
+                leaves = {path: value for path, value in flatten(record)
+                          if path not in self.excluded_paths[section]}
                 unknown = [path for path, value in leaves.items()
                            if path not in self.fields[section] and value is not None]
                 if unknown:

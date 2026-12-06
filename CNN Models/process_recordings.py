@@ -401,7 +401,7 @@ class WorldRecordingDataset:
         return image, metadata, sample["labels"]
 
 
-def get_dataloaders(data_dir=None, batch_size=32, num_workers=0, transform=None):
+def get_dataloaders(data_dir=None, batch_size=32, num_workers=0, transform=None, schema=None):
     """Load a multilabel export with the models' normalization.
 
     Returns train and any nonempty val/test loaders yielding images, metadata, labels.
@@ -420,7 +420,8 @@ def get_dataloaders(data_dir=None, batch_size=32, num_workers=0, transform=None)
         raise ValueError("This export uses the old combined classes. Re-export with independent action targets.")
     if not (root / "metadata_schema.json").is_file():
         raise ValueError(f"No metadata schema in {root}; rerun process_recordings.py into a new output")
-    schema = WorldSchema.load(root / "metadata_schema.json")
+    if schema is None:
+        schema = WorldSchema.load(root / "metadata_schema.json")
     if transform is None:
         transform = transforms.Compose([
             transforms.Resize((224, 224)), transforms.ToTensor(),

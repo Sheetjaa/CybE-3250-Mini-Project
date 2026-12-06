@@ -16,6 +16,7 @@ from training_setup import load_settings, new_run_path, prepared_dataset
 from multimodal import move_metadata
 from process_recordings import LABEL_NAMES, get_dataloaders
 from world_metadata import WorldSchema
+from driving_calibration import calibrate_thresholds, positive_weights, prediction_counts
 
 
 def action_metrics(confusion, exact_matches, samples):
@@ -33,12 +34,16 @@ def action_metrics(confusion, exact_matches, samples):
             "per_class": per_class, "confusion_matrix": confusion.tolist()}
 
 
-def run_epoch(model, loader, device, optimizer=None, *, progress=None, log_every=8):
+def run_epoch(model, loader, device, optimizer=None, *, progress=None, log_every=8,
+              pos_weight=None, calibrate=False):
     training = optimizer is not None
     model.train(training)
     total_loss = 0.0
     confusion = torch.zeros(len(LABEL_NAMES), 2, 2, dtype=torch.long)
     samples = exact_matches = 0
+    saved_probabilities, saved_targets = [], []
+    if pos_weight is not None:
+        pos_weight = pos_weight.to(device)
     started = time.monotonic()
     last_log = started
     phase = "train" if training else "val"
@@ -50,7 +55,7 @@ def run_epoch(model, loader, device, optimizer=None, *, progress=None, log_every
             if training:
                 optimizer.zero_grad(set_to_none=True)
             logits = model(images, metadata)
-            loss = nn.functional.binary_cross_entropy_with_logits(logits, labels)
+            loss = nn.functional.binary_cross_entropy_with_logits(logits, labels, pos_weight=pos_weight)
             if not torch.isfinite(loss):
                 raise RuntimeError("Nonfinite loss; stopping before saving invalid weights")
             if training:
@@ -59,6 +64,9 @@ def run_epoch(model, loader, device, optimizer=None, *, progress=None, log_every
             total_loss += loss.item() * len(labels)
             targets = labels.bool().cpu()
             predictions = (logits.detach().sigmoid() >= 0.5).cpu()
+            if calibrate:
+                saved_probabilities.append(logits.detach().sigmoid().cpu())
+                saved_targets.append(targets)
             exact_matches += int((targets == predictions).all(dim=1).sum())
             samples += len(labels)
             offsets = 4 * torch.arange(len(LABEL_NAMES))
@@ -77,8 +85,16 @@ def run_epoch(model, loader, device, optimizer=None, *, progress=None, log_every
                     progress(step / len(loader), total_loss / count, accuracy)
     if not samples:
         raise ValueError("Cannot evaluate an empty data loader")
-    return {"loss": total_loss / samples, **action_metrics(confusion, exact_matches, samples),
-            "seconds": time.monotonic() - started}
+    result = {"loss": total_loss / samples, **action_metrics(confusion, exact_matches, samples),
+              "seconds": time.monotonic() - started}
+    if calibrate:
+        probabilities, targets = torch.cat(saved_probabilities), torch.cat(saved_targets)
+        thresholds = calibrate_thresholds(probabilities, targets)
+        matrix, matches = prediction_counts(probabilities, targets, thresholds)
+        result['prediction_thresholds'] = dict(zip(LABEL_NAMES, thresholds))
+        result['calibrated'] = action_metrics(matrix, matches, samples)
+        result['calibration_note'] = 'Thresholds tuned on validation; calibrated metrics are not independent test metrics'
+    return result
 
 
 def validate_loaders(loaders):
@@ -94,14 +110,16 @@ def validate_loaders(loaders):
         reporter.finish()
 
 
-def fit_then_validate(model, loaders, device, optimizer, epochs, output, plots, *, log_every=8, checkpoint=None):
+def fit_then_validate(model, loaders, device, optimizer, epochs, output, plots, *, log_every=8, checkpoint=None,
+                      pos_weight=None, calibrate=False):
     """Finish every training epoch before a single held-out validation pass."""
     history = []
     for epoch in range(1, epochs + 1):
         print(f"Training epoch {epoch}/{epochs} (validation follows all training)", flush=True)
         train = run_epoch(model, loaders["train"], device, optimizer,
                           progress=lambda fraction, loss, accuracy: plots.update(
-                              "train", epoch - 1 + fraction, loss, accuracy), log_every=log_every)
+                              "train", epoch - 1 + fraction, loss, accuracy), log_every=log_every,
+                          pos_weight=pos_weight)
         history.append({"epoch": epoch, "train": train, "val": None})
         (output / "history.json").write_text(json.dumps(history, indent=2) + "\n")
         print(f"Epoch {epoch}: train loss {train['loss']:.4f}, "
@@ -110,7 +128,14 @@ def fit_then_validate(model, loaders, device, optimizer, epochs, output, plots, 
     if checkpoint is not None:
         checkpoint(history[-1])
     print(f"All {epochs} training epochs complete. Starting the only validation pass.", flush=True)
-    val = run_epoch(model, loaders["val"], device, log_every=log_every)
+    val = run_epoch(model, loaders["val"], device, log_every=log_every,
+                    pos_weight=pos_weight, calibrate=calibrate)
+    if calibrate:
+        (output / 'thresholds.json').write_text(json.dumps(val['prediction_thresholds'], indent=2) + '\n')
+        print(f"Calibrated action thresholds: {val['prediction_thresholds']}", flush=True)
+        for name, metrics in val['calibrated']['per_class'].items():
+            print(f"  {name}: {metrics}", flush=True)
+        print(val['calibration_note'], flush=True)
     history[-1]["val"] = val
     (output / "history.json").write_text(json.dumps(history, indent=2) + "\n")
     # A single point at the final epoch represents the one final model evaluation.
@@ -147,6 +172,8 @@ def main(model_name="efficientnet_b0", argv=None):
         args.output = new_run_path(settings, model_name)
     if args.output.exists():
         parser.error(f"Output already exists: {args.output}; choose a new --output")
+    device = torch.device("cpu")
+    print(f"Using device: {device}", flush=True)
     print(f"Starting {model_name}: {args.epochs} epochs, batch size {args.batch_size}", flush=True)
     print(f"Results will be saved to {args.output.resolve()}", flush=True)
     try:
@@ -156,13 +183,14 @@ def main(model_name="efficientnet_b0", argv=None):
     random.seed(args.seed)
     torch.manual_seed(args.seed)
     torch.set_num_threads(args.threads)
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"Using device: {device}", flush=True)
     with stage(f"Loading {model_name} definition and metadata schema"):
         model_module = importlib.import_module(model_name)
         schema = WorldSchema.load(args.data / "metadata_schema.json")
+        if model_name == 'efficientnet_b0':
+            schema = schema.driving_schema()
     with stage(f"Loading saved dataset index from {args.data}"):
-        loaders = get_dataloaders(args.data, batch_size=args.batch_size, transform=model_module.get_transform())
+        loaders = get_dataloaders(args.data, batch_size=args.batch_size,
+                                  transform=model_module.get_transform(), schema=schema)
     if "val" not in loaders:
         parser.error("A nonempty validation split is required")
     weights = "pretrained ImageNet weights (downloaded if not cached)" if args.pretrained else "random weights"
@@ -172,6 +200,10 @@ def main(model_name="efficientnet_b0", argv=None):
         optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr)
     summary = json.loads((args.data / "summary.json").read_text())
     train_info, val_info = summary["splits"]["train"], summary["splits"]["val"]
+    pos_weight = None
+    if model_name == 'efficientnet_b0':
+        pos_weight = positive_weights([sample['labels'] for sample in loaders['train'].dataset.samples])
+        print(f'Train-only positive loss weights: {dict(zip(LABEL_NAMES, pos_weight.tolist()))}', flush=True)
     majority = {name: int(train_info["positive_counts"][name] >= train_info["samples"] / 2)
                 for name in LABEL_NAMES}
     baseline = sum(val_info["positive_counts"][name] if majority[name]
@@ -182,18 +214,26 @@ def main(model_name="efficientnet_b0", argv=None):
     config.update(model_name=model_name, device=str(device), torch_version=str(torch.__version__), dataset=summary,
                   target_type="multilabel", prediction_threshold=0.5, validation_schedule="after_training",
                   majority_action_targets=majority, validation_majority_baseline=baseline)
+    if pos_weight is not None:
+        config.update(positive_loss_weights=dict(zip(LABEL_NAMES, pos_weight.tolist())),
+                      metadata_excluded_paths=schema.to_dict()['excluded_paths'],
+                      threshold_calibration='per-action validation F1, grid 0.05 to 0.95')
     (args.output / "config.json").write_text(json.dumps(config, indent=2) + "\n")
     print(f"Device: {device}; pretrained: {args.pretrained}; "
           f"validation per-action majority baseline: {baseline:.2%}", flush=True)
     plots = TrainingPlots(args.output, LABEL_NAMES, model_name, live=args.live_plots)
 
     def save_final(entry):
+        config['prediction_thresholds'] = (entry.get('val') or {}).get(
+            'prediction_thresholds', dict.fromkeys(LABEL_NAMES, 0.5))
+        (args.output / 'config.json').write_text(json.dumps(config, indent=2) + '\n')
         with stage(f"Saving trained checkpoint to {args.output / 'final.pt'}"):
             temporary = args.output / "final.tmp.pt"
             try:
                 torch.save({"model_state": model.state_dict(), "metadata_schema": model.metadata_schema,
                             "label_names": LABEL_NAMES, "model_name": model_name,
                             "target_type": "multilabel", "prediction_threshold": 0.5,
+                            "prediction_thresholds": config['prediction_thresholds'],
                             "epoch": entry["epoch"], "metrics": entry, "config": config,
                             "validation_schedule": "after_training",
                             "optimizer_state": optimizer.state_dict()}, temporary)
@@ -202,7 +242,8 @@ def main(model_name="efficientnet_b0", argv=None):
                 temporary.unlink(missing_ok=True)
 
     fit_then_validate(model, loaders, device, optimizer, args.epochs, args.output,
-                      plots, log_every=args.log_every, checkpoint=save_final)
+                      plots, log_every=args.log_every, checkpoint=save_final,
+                      pos_weight=pos_weight, calibrate=model_name == 'efficientnet_b0')
     print(f"Saved trained checkpoint and metrics to {args.output.resolve()}", flush=True)
     plots.finish()
 

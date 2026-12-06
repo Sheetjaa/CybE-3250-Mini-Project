@@ -16,6 +16,8 @@ from cnn_training import fit_then_validate, run_epoch
 from multimodal import collate_world_batch, demo_metadata
 from process_recordings import LABEL_NAMES, get_dataloaders, label_for_keys
 from training_plots import TrainingPlots
+from driving_calibration import positive_weights, calibrate_thresholds
+from world_metadata import WorldSchema
 
 
 class FixedClassifier(nn.Module):
@@ -24,6 +26,80 @@ class FixedClassifier(nn.Module):
 
 
 class TrainingTests(unittest.TestCase):
+    def test_rare_positive_actions_receive_larger_gradients(self):
+        labels = torch.tensor([[1, 0, 1, 1]] + [[0, 1, 0, 0]] * 9)
+        weights = positive_weights(labels)
+        self.assertEqual(weights.tolist(), [9., 1., 9., 9.])
+        logits = torch.zeros(1, 4, requires_grad=True)
+        nn.functional.binary_cross_entropy_with_logits(logits, labels[:1].float(),
+                                                       pos_weight=weights).backward()
+        self.assertAlmostEqual(abs(logits.grad[0, 3].item()), 9 * abs(logits.grad[0, 1].item()))
+        with self.assertRaisesRegex(ValueError, 'every action'):
+            positive_weights([[0, 0, 0, 0]])
+
+    def test_calibration_selects_distinct_thresholds_and_keeps_raw_metrics(self):
+        probabilities = torch.tensor([[.4, .8, .4, .8], [.2, .6, .2, .6]])
+        targets = torch.tensor([[1., 1., 1., 1.], [0., 0., 0., 0.]])
+        thresholds = calibrate_thresholds(probabilities, targets)
+        self.assertLess(thresholds[0], .5)
+        self.assertGreater(thresholds[1], .5)
+        loader = DataLoader([(p.logit(), {}, t) for p, t in zip(probabilities, targets)], batch_size=2)
+        result = run_epoch(FixedClassifier(), loader, 'cpu', calibrate=True)
+        self.assertEqual(result['calibrated']['exact_match_accuracy'], 1.)
+        self.assertLess(result['exact_match_accuracy'], 1.)
+        self.assertEqual(list(result['prediction_thresholds']), LABEL_NAMES)
+
+    def test_filtered_schema_roundtrip_ignores_shortcuts_and_keeps_driving_state(self):
+        import copy
+        _, observation = demo_metadata()
+        observation.update(frame=1, simulation_time_s=1., segment=0, rng_state=12,
+                           collisions=0, settings={'seed': 42})
+        observation['car']['steer'] = .8
+        observation['world']['city']['seed'] = 42
+        original = WorldSchema.fit([observation])
+        filtered = WorldSchema.from_dict(original.driving_schema().to_dict())
+        changed = copy.deepcopy(observation)
+        changed.update(frame=10000, simulation_time_s=900., segment=10, rng_state=999,
+                       collisions=200, settings={'seed': 888})
+        changed['car']['steer'] = -.8
+        changed['world']['city']['seed'] = 888
+        self.assertEqual(filtered.encode(observation), filtered.encode(changed))
+        changed['car']['vx'] = 500.
+        self.assertNotEqual(filtered.encode(observation), filtered.encode(changed))
+        self.assertIn('/car/steer', original.fields['context'])
+        self.assertNotIn('/car/steer', filtered.fields['context'])
+        legacy = original.to_dict()
+        legacy.pop('excluded_paths')
+        self.assertEqual(WorldSchema.from_dict(legacy).encode(observation), original.encode(observation))
+
+    def test_checkpoint_runtime_matches_training_preprocessing_and_thresholds(self):
+        import sys
+        from PIL import Image
+        from multimodal import move_metadata
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'Freeway-Drift'))
+        from efficientnet_bot import EfficientNetBot, decode_actions
+        module = importlib.import_module('efficientnet_b0')
+        schema, observation = demo_metadata()
+        schema = schema.driving_schema()
+        torch.set_num_threads(2)
+        model = module.build_model(pretrained=False, metadata_schema=schema).eval()
+        thresholds = dict(zip(LABEL_NAMES, [.2, .8, .3, .9]))
+        image = Image.new('RGB', (320, 240), (80, 120, 60))
+        images, metadata, _ = collate_world_batch([
+            (module.get_transform()(image), schema.encode(observation), [0] * 4)])
+        with torch.inference_mode():
+            expected = model(images, move_metadata(metadata, 'cpu')).sigmoid()[0]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'final.pt'
+            torch.save(dict(model_name='efficientnet_b0', target_type='multilabel',
+                            model_state=model.state_dict(), metadata_schema=schema.to_dict(),
+                            label_names=LABEL_NAMES, prediction_thresholds=thresholds), path)
+            bot = EfficientNetBot(path, device='cpu', threads=2)
+            action = bot.predict_image(observation, image)
+            torch.testing.assert_close(torch.tensor(list(bot.probabilities.values())), expected)
+            self.assertEqual(bot.threshold, thresholds)
+            self.assertEqual(action, decode_actions(expected.tolist(), LABEL_NAMES, thresholds))
+
     def test_five_training_epochs_then_one_validation_without_training_a_model(self):
         import json
         events = []
