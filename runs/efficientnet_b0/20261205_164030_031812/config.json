@@ -1,0 +1,165 @@
+{
+  "data": "/home/sheetjaa/Documents/Gitlab/3250_labs/MasterFile/CybE-3250-Mini-Project/processed_full_actions_recovered",
+  "output": "/home/sheetjaa/Documents/Gitlab/3250_labs/MasterFile/CybE-3250-Mini-Project/runs/efficientnet_b0/20261205_164030_031812",
+  "epochs": 5,
+  "batch_size": 8,
+  "lr": 0.0001,
+  "seed": 42,
+  "threads": 4,
+  "pretrained": true,
+  "live_plots": true,
+  "log_every": 8,
+  "model_name": "efficientnet_b0",
+  "device": "cpu",
+  "torch_version": "2.11.0+cu128",
+  "dataset": {
+    "label_names": [
+      "left",
+      "right",
+      "accelerate",
+      "brake"
+    ],
+    "dataset_version": 3,
+    "target_type": "multilabel",
+    "metadata_schema": "metadata_schema.json",
+    "label_to_idx": {
+      "left": 0,
+      "right": 1,
+      "accelerate": 2,
+      "brake": 3
+    },
+    "image_size": [
+      224,
+      224
+    ],
+    "normalization_mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "normalization_std": [
+      0.229,
+      0.224,
+      0.225
+    ],
+    "seed": 42,
+    "recordings_root": "/home/sheetjaa/Documents/Gitlab/3250_labs/MasterFile/CybE-3250-Mini-Project/Freeway-Drift/recordings",
+    "skipped": {},
+    "splits": {
+      "val": {
+        "sessions": [
+          "drive-1796335452774064792-a33cce",
+          "drive-1796245676743276161-1969b1",
+          "drive-1796268419634771325-209098",
+          "drive-1796245030698314485-fdcec4",
+          "drive-1796248092395122641-d58228",
+          "drive-1796267796926874569-411362",
+          "drive-1796269063911448210-91820b"
+        ],
+        "samples": 14401,
+        "positive_counts": {
+          "left": 7126,
+          "right": 7101,
+          "accelerate": 6717,
+          "brake": 677
+        },
+        "negative_counts": {
+          "left": 7275,
+          "right": 7300,
+          "accelerate": 7684,
+          "brake": 13724
+        }
+      },
+      "test": {
+        "sessions": [],
+        "samples": 0,
+        "positive_counts": {
+          "left": 0,
+          "right": 0,
+          "accelerate": 0,
+          "brake": 0
+        },
+        "negative_counts": {
+          "left": 0,
+          "right": 0,
+          "accelerate": 0,
+          "brake": 0
+        }
+      },
+      "train": {
+        "sessions": [
+          "drive-1796272401716110926-5f3db4",
+          "drive-1796246255432730528-db125b",
+          "drive-1796266988475436945-424562",
+          "drive-1796271150808548119-8fd7f9",
+          "drive-1796248686489322499-1327e9",
+          "drive-1796243044700140474-8620c1",
+          "drive-1796266228846401238-4b2559",
+          "drive-1796243649494175486-e1ac08",
+          "drive-1796270506954470495-830914",
+          "drive-1796246833632892641-3191af",
+          "drive-1796247526110060342-85d3e3",
+          "drive-1796242474394881076-9762b8",
+          "drive-1796244460949274288-6d4d35",
+          "drive-1796336103001884098-e6e901"
+        ],
+        "samples": 32690,
+        "positive_counts": {
+          "left": 16312,
+          "right": 16195,
+          "accelerate": 15534,
+          "brake": 1349
+        },
+        "negative_counts": {
+          "left": 16378,
+          "right": 16495,
+          "accelerate": 17156,
+          "brake": 31341
+        }
+      }
+    },
+    "max_samples_per_session": null,
+    "storage_mode": "linked",
+    "metadata_reused": 45600,
+    "metadata_created": 1491
+  },
+  "target_type": "multilabel",
+  "prediction_threshold": 0.5,
+  "validation_schedule": "after_training",
+  "majority_action_targets": {
+    "left": 0,
+    "right": 0,
+    "accelerate": 0,
+    "brake": 0
+  },
+  "validation_majority_baseline": 0.6246614818415388,
+  "positive_loss_weights": {
+    "left": 1.004046082496643,
+    "right": 1.0185242891311646,
+    "accelerate": 1.1044161319732666,
+    "brake": 20.0
+  },
+  "metadata_excluded_paths": {
+    "context": [
+      "/car/steer",
+      "/collisions",
+      "/frame",
+      "/rng_state",
+      "/segment",
+      "/settings/seed",
+      "/simulation_time_s",
+      "/world/city/seed"
+    ],
+    "objects": [],
+    "roads": [],
+    "blocks": [],
+    "districts": []
+  },
+  "threshold_calibration": "per-action validation F1, grid 0.05 to 0.95",
+  "prediction_thresholds": {
+    "left": 0.56,
+    "right": 0.32,
+    "accelerate": 0.38,
+    "brake": 0.76
+  }
+}

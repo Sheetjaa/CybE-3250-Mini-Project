@@ -7,4 +7,3 @@ processed_full_recordings/
 processed_full_actions/
 processed_full_actions_recovered/
 .*.prepare.lock
-runs/
