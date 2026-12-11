@@ -12,7 +12,7 @@ import torch
 from torch import nn
 from torch.utils.data import DataLoader
 
-from cnn_training import fit_then_validate, run_epoch
+from cnn_training import fit_then_validate, run_epoch, training_device
 from multimodal import collate_world_batch, demo_metadata
 from process_recordings import LABEL_NAMES, get_dataloaders, label_for_keys
 from training_plots import TrainingPlots
@@ -26,6 +26,17 @@ class FixedClassifier(nn.Module):
 
 
 class TrainingTests(unittest.TestCase):
+    def test_training_device_prefers_cuda_and_honors_explicit_choices(self):
+        with patch("cnn_training.torch.cuda.is_available", return_value=True):
+            self.assertEqual(training_device().type, "cuda")
+            self.assertEqual(training_device("cuda").type, "cuda")
+            self.assertEqual(training_device("cpu").type, "cpu")
+        with patch("cnn_training.torch.cuda.is_available", return_value=False):
+            self.assertEqual(training_device().type, "cpu")
+            self.assertEqual(training_device("cpu").type, "cpu")
+            with self.assertRaisesRegex(ValueError, "CUDA was requested"):
+                training_device("cuda")
+
     def test_rare_positive_actions_receive_larger_gradients(self):
         labels = torch.tensor([[1, 0, 1, 1]] + [[0, 1, 0, 0]] * 9)
         weights = positive_weights(labels)
@@ -100,9 +111,10 @@ class TrainingTests(unittest.TestCase):
             self.assertEqual(bot.threshold, thresholds)
             self.assertEqual(action, decode_actions(expected.tolist(), LABEL_NAMES, thresholds))
 
-    def test_five_training_epochs_then_one_validation_without_training_a_model(self):
+    def test_validation_follows_each_epoch_without_training_a_model(self):
         import json
         events = []
+        calibration_flags = []
         matrix = [[[1, 0], [0, 1]] for _ in LABEL_NAMES]
         metrics = dict(loss=0.5, accuracy=0.75, exact_match_accuracy=0.5, confusion_matrix=matrix)
         optimizer = object()
@@ -113,7 +125,13 @@ class TrainingTests(unittest.TestCase):
             events.append(phase)
             if phase == "train":
                 kwargs["progress"](1.0, metrics["loss"], metrics["accuracy"])
-            return dict(metrics)
+            result = dict(metrics)
+            if phase == "val":
+                calibration_flags.append(kwargs["calibrate"])
+                if kwargs["calibrate"]:
+                    result.update(prediction_thresholds=dict.fromkeys(LABEL_NAMES, .4),
+                                  calibrated={"per_class": {}}, calibration_note="Final calibration")
+            return result
 
         def checkpoint(entry):
             events.append("save-before-val" if entry["val"] is None else "save-with-val")
@@ -121,15 +139,17 @@ class TrainingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, patch("cnn_training.run_epoch", side_effect=fake_epoch):
             output = Path(directory)
             history = fit_then_validate(object(), {"train": "training", "val": "validation"},
-                                        "cpu", optimizer, 5, output, plots, checkpoint=checkpoint)
-            self.assertEqual(events, ["train"] * 5 + ["save-before-val", "val", "save-with-val"])
-            self.assertTrue(all(item["val"] is None for item in history[:4]))
+                                        "cpu", optimizer, 5, output, plots, checkpoint=checkpoint, calibrate=True)
+            self.assertEqual(calibration_flags, [False, False, False, False, True])
+            self.assertTrue((output / "thresholds.json").is_file())
+            self.assertEqual(events, ["train", "save-before-val", "val", "save-with-val"] * 5)
+            self.assertTrue(all(item["val"] is not None for item in history))
             self.assertEqual(history[4]["val"]["loss"], 0.5)
             self.assertEqual(len(json.loads((output / "history.json").read_text())), 5)
-            plots.confusion.assert_called_once_with(matrix, matrix, 5)
+            self.assertEqual(plots.confusion.call_count, 5)
+            plots.confusion.assert_called_with(matrix, matrix, 5)
             validation_points = [call for call in plots.update.call_args_list if call.args[0] == "val"]
-            self.assertEqual(len(validation_points), 1)
-            self.assertEqual(validation_points[0].args[1], 5)
+            self.assertEqual([call.args[1] for call in validation_points], [1, 2, 3, 4, 5])
 
     def test_trained_checkpoint_is_saved_before_a_failing_validation(self):
         metrics = dict(loss=0.5, accuracy=0.75, confusion_matrix=[[[1, 0], [0, 1]]] * 4)
@@ -146,7 +166,7 @@ class TrainingTests(unittest.TestCase):
                 fit_then_validate(object(), {"train": None, "val": None}, "cpu", optimizer,
                                   5, Path(directory), Mock(), checkpoint=checkpoint)
         checkpoint.assert_called_once()
-        self.assertEqual(checkpoint.call_args.args[0]["epoch"], 5)
+        self.assertEqual(checkpoint.call_args.args[0]["epoch"], 1)
         self.assertIsNone(checkpoint.call_args.args[0]["val"])
 
     def test_independent_keys_and_aliases(self):
@@ -175,7 +195,34 @@ class TrainingTests(unittest.TestCase):
         self.assertEqual(metrics["confusion_matrix"][0], [[1, 0], [1, 1]])
         self.assertEqual(metrics["confusion_matrix"][2], [[1, 1], [0, 1]])
         self.assertEqual(metrics["per_class"]["accelerate"]["recall"], 1)
-        self.assertEqual([values[0] for values in progress], [0.5, 1.0])
+        self.assertEqual([values[0] for values in progress], [1.0])
+        self.assertAlmostEqual(progress[0][1], expected, places=6)
+        self.assertEqual(progress[0][2], 10 / 12)
+
+    def test_training_plot_uses_recent_windows_independent_of_logging(self):
+        class TrainableClassifier(nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.bias = nn.Parameter(torch.zeros(4))
+
+            def forward(self, images, metadata):
+                return images + self.bias
+
+        model = TrainableClassifier()
+        # An uneven last batch also checks that window metrics weight samples.
+        logits = torch.tensor([[4.] * 4] * 4 + [[-4.] * 4] * 3)
+        targets = torch.ones_like(logits)
+        loader = DataLoader([(x, {}, y) for x, y in zip(logits, targets)], batch_size=2)
+        optimizer = torch.optim.SGD(model.parameters(), lr=0.)
+        progress = []
+        metrics = run_epoch(model, loader, 'cpu', optimizer, log_every=100,
+                            progress=lambda *values: progress.append(values))
+        self.assertEqual([point[0] for point in progress], [0.375, 0.875])
+        self.assertEqual([point[2] for point in progress], [1., 0.])
+        for point, start, end in zip(progress, (0, 4), (4, 7)):
+            expected = nn.functional.binary_cross_entropy_with_logits(logits[start:end], targets[start:end])
+            self.assertAlmostEqual(point[1], expected.item(), places=6)
+        self.assertAlmostEqual(metrics['accuracy'], 4 / 7)
 
     def test_all_four_models_have_four_independent_logits(self):
         torch.set_num_threads(2)

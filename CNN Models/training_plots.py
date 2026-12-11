@@ -41,7 +41,7 @@ class TrainingPlots:
         self.axes[1].yaxis.set_major_formatter(PercentFormatter(1))
         self.matrices = None
         print(f"Plots update in {output.resolve()}/training_curves.png; "
-              "confusion_matrix.png is saved after final validation.", flush=True)
+              "confusion_matrix.png is saved after each validation epoch.", flush=True)
         if live and not self.gui and not self.notebook:
             print("No graphical display backend: open the saved PNGs to view progress.", flush=True)
 

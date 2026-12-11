@@ -16,7 +16,7 @@ Run `efficientnet_b0.py` as before. New EfficientNet runs automatically:
 - Exclude frame/time, segment, RNG state, collision count, city seeds and current
   steering from metadata. The filtered schema is saved with the checkpoint and
   reused by the game. Existing exports can be reused without preprocessing.
-- After all training epochs, use the single validation pass to select a separate
+- On the final epoch, use its validation pass to select a separate
   threshold for each action by F1 over 0.05–0.95. Save `thresholds.json` and the
   thresholds in `final.pt`. The game applies them automatically. A CLI
   `--threshold` overrides all four for experiments.
@@ -47,8 +47,17 @@ sessions; training does not scan or rebuild the dataset. Use fresh held-out city
 seeds to check collisions, stalls and distance traveled after retraining. These
 training changes do not guarantee successful closed-loop driving.
 
-All four CNNs train on the CPU. Startup prints `Using device: cpu`, and each
-run records `"device": "cpu"` in `config.json`. No GPU setup is required.
+All four CNNs automatically use the NVIDIA GPU when CUDA is available, and
+otherwise use the CPU. Startup prints the selected device and GPU name; each
+run records the actual device in `config.json`. Training and validation use the
+same device. Use `--device cuda` to require GPU execution or `--device cpu` to
+force CPU execution:
+
+```bash
+../.venv/bin/python "CNN Models/efficientnet_b0.py" --device cuda
+```
+
+If GPU memory runs out, reduce `--batch-size` (for example, `--batch-size 4`).
 
 The scripts load the existing `processed_full_actions_recovered` export.
 They never export data, scan source recordings, recover recordings, or run a
@@ -57,25 +66,19 @@ rather than starting preprocessing. Startup reads the saved manifest once,
 loads the schema/model, and starts training. Images and world data are read
 batch by batch when used.
 
-## Five training epochs, then one validation pass
+## Lab-style training and validation
 
-Each Run performs this sequence:
+Each of the five epochs trains all batches, saves `final.pt`, then validates
+with `model.eval()` and gradients disabled. The checkpoint is updated with
+validation metrics afterward; if validation fails, the trained weights remain saved.
+The prepared session assignments are preserved; scripts do not resplit the data.
 
-1. Train every batch in training epoch 1.
-2. Repeat for training epochs 2 through 5, updating weights throughout.
-3. Save the trained model as `final.pt` before evaluating validation data.
-4. Run one full validation pass with `model.eval()` and gradients disabled.
-5. Save final validation metrics, curves, confusion matrices, and checkpoint.
-
-Validation does not run between training epochs. The current prepared export
-has 32,690 training frames from 14 sessions and 14,401 validation frames from
-7 sessions. These saved session assignments are preserved; scripts do not
-resplit the data.
-
-Training follows the labs' batch update pattern: switch to training mode,
-clear gradients, compute loss, backpropagate, and update with the optimizer.
-Loss/accuracy accumulate by sample count. This configuration defers validation
-until all requested training epochs are finished.
+Like the labs' ProgressBoard, the graph shows two recent batch-window averages
+per training epoch, positioned at the mean batch position of each window, and
+one full validation average at each integer epoch. Plot averages are weighted by
+sample count, including a smaller last batch. Full-epoch training metrics remain
+in `history.json`. The first-batch spikes caused by restarting cumulative graph
+averages are removed. Ordinary batch variation can still appear.
 
 Shared defaults are in `CNN Models/training_config.json`: **5 epochs**, batch
 size 8, AdamW learning rate `1e-4`, seed 42, and pretrained ImageNet weights.
@@ -119,6 +122,53 @@ The earlier six-class exports/checkpoints are incompatible and are left intact.
 
 ## Graphs and saved results
 
+### Explore the driving dataset and saved runs
+
+From the workspace root (`MasterFile`), run:
+
+```bash
+.venv/bin/python "CybE-3250-Mini-Project/CNN Models/visualize_data.py"
+```
+
+From the project root, use:
+
+```bash
+../.venv/bin/python "CNN Models/visualize_data.py"
+```
+
+The script creates a new `visualizations/<timestamp>/` directory. Open its
+`index.html` in a browser to browse the graphs, or use the individual PNGs in
+your report. CSV tables and `summary.json` provide the plotted data and scope.
+No training, recording repair, or dataset export is performed.
+
+Inspired by Labs 01–05, the report includes:
+
+- Action counts and prevalence, split sizes, session sizes and action rates.
+- Action combinations (including idle), co-occurrence, correlations, and the
+  number of simultaneous actions.
+- Labeled screenshot examples, world-feature distributions and correlations,
+  speed by action, obstacle coverage, position density, and session speed plots.
+- Learning curves for each saved run, validation precision/recall/F1/accuracy,
+  binary confusion matrices, calibrated thresholds when available, and an F1
+  comparison across runs.
+
+Counts use every frame in the configured prepared export. World plots use a
+reproducible random sample of up to 2,000 frames; use `--metadata-samples 0`
+to read all world files, or `--skip-world` for a faster report. The export
+does not include excluded or unprocessed recordings. Missing example images
+and unreadable sampled metadata are reported. Whole-world reads can be slow.
+
+`--data PATH` and `--runs PATH` select other exports or saved run directories;
+`--output PATH` selects a new report folder. Existing output folders are
+rejected to preserve earlier reports. `--seed` controls random sampling.
+
+Validation curves contain only evaluated epochs. Calibrated scores are tuning
+scores on validation, and comparisons across runs may involve different
+datasets or training settings. Undefined scores remain blank, not zero.
+Position density pools coordinates from potentially different cities; speed
+is in simulation world units per second, not km/h. Collision histograms show
+cumulative counters rather than event rates.
+
 Each Run creates a new `runs/<model_name>/<timestamp>/` directory and preserves
 previous runs. It contains:
 
@@ -128,16 +178,15 @@ previous runs. It contains:
   fails, the pre-validation trained checkpoint is retained.
 - `config.json`: the actual run settings, dataset summary, validation schedule,
   and per-action majority baseline.
-- `history.json`: five training entries; validation is `null` until the last
-  entry receives the final validation result. It updates after every epoch.
-- `training_curves.png`: running training loss and per-action accuracy across
-  epochs, plus a single final validation point at epoch 5. There is no fabricated
-  validation curve for epochs that were not evaluated.
+- `history.json`: one training and validation entry per epoch. Validation is
+  temporarily `null` while that epoch is being evaluated.
+- `training_curves.png`: two training window averages and one validation
+  average per epoch, for both loss and per-action accuracy.
 - `confusion_matrix.png`: four binary confusion matrices for training and four
   for final validation. Training counts come from predictions collected during
   the final training epoch while weights were being updated.
 
-There is one final model evaluation; the trainer does not select an epoch by
+Validation runs after every epoch; the trainer does not select an epoch by
 validation loss or write a new `best.pt`. Earlier runs' best checkpoints and
 plots are preserved. Checkpoint writes use a temporary file and replace the
 previous trained checkpoint only when the write succeeds.
@@ -149,7 +198,7 @@ and positive/negative support. Confusion matrix rows are actual states and
 columns are predicted states; each cell shows a count and row percentage.
 Absent rows display `n/a`.
 
-`--log-every 8` controls batch refreshes; first/last batches and approximately
+`--log-every 8` controls terminal logging; first/last batches and approximately
 five-second intervals also print progress. Loss, accuracy, elapsed time, and ETA
 appear in the terminal. Graphs appear inline in Jupyter or in windows with a
 graphical Matplotlib backend. Headless runs save updating PNGs instead. Close

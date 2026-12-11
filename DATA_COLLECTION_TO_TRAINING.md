@@ -32,7 +32,7 @@ All paths below are relative to the `CybE-3250-Mini-Project` directory unless an
 13. [The four CNN backbones and the shared model](#13-the-four-cnn-backbones-and-the-shared-model)
 14. [Training startup and configuration](#14-training-startup-and-configuration)
 15. [What happens inside a training batch](#15-what-happens-inside-a-training-batch)
-16. [Five training epochs, then final validation](#16-five-training-epochs-then-final-validation)
+16. [Lab-style training and validation](#16-lab-style-training-and-validation)
 17. [Metrics and the majority baseline](#17-metrics-and-the-majority-baseline)
 18. [Reading the graphs and confusion matrices](#18-reading-the-graphs-and-confusion-matrices)
 19. [Run folders and checkpoints](#19-run-folders-and-checkpoints)
@@ -715,38 +715,28 @@ For progress and confusion counts, logits are detached, passed through sigmoid, 
 
 The progress plot receives cumulative loss and per-action accuracy for the samples processed so far in the current epoch. The accumulation resets at the next epoch. A point halfway through an epoch is therefore a running epoch average, not necessarily the raw loss of the most recent batch.
 
-## 16. Five training epochs, then final validation
+## 16. Lab-style training and validation
 
-The implemented schedule is explicit:
+Each epoch trains all 32,690 training frames, saves the current `final.pt`,
+then evaluates all 14,401 validation frames with `model.eval()` and gradients
+disabled. The checkpoint and history are updated with the validation result.
+If validation fails, the trained weights saved before that pass remain available.
 
-```text
-training epoch 1: all 32,690 training frames
-training epoch 2: all 32,690 training frames
-training epoch 3: all 32,690 training frames
-training epoch 4: all 32,690 training frames
-training epoch 5: all 32,690 training frames
-save trained final.pt
-validation:      all 14,401 validation frames, once
-save final metrics, confusion graphs, and checkpoint metadata
-```
+With the current batch size, five epochs still perform **20,435 optimizer
+updates** and **163,450 training sample presentations**. Each validation pass
+contains 1,801 batches and does not update the optimizer. EfficientNet threshold
+calibration runs only during the final epoch's validation pass.
 
-With the current batch size, that is **20,435 optimizer updates** across five epochs and **163,450 training sample presentations**. Presentations repeat the same 32,690 distinct training frames; they are not additional collected samples.
+Like the labs' ProgressBoard, training curves average recent batch windows:
+two points per epoch, placed at the mean batch position of each window.
+Validation curves contain one full-pass average at each integer epoch.
+Metrics are weighted by sample count, including a smaller final batch.
+Full-epoch training averages are retained separately in `history.json`.
+This removes first-batch spikes from restarting cumulative plot averages;
+normal batch variation can remain.
 
-The validation pass contains 1,801 batches. It runs only after all five training epochs complete. The core validation behavior is:
-
-```python
-model.eval()
-with torch.set_grad_enabled(False):
-    for images, metadata, targets in validation_loader:
-        logits = model(images, metadata)
-        # Calculate loss and metrics; do not backpropagate or update parameters.
-```
-
-The actual loop also transfers images, targets, and metadata to the selected device. Evaluation mode disables dropout and uses the evaluation behavior of backbone layers such as batch normalization. Gradients are disabled, and the optimizer is not passed to the validation epoch.
-
-The lab training structure uses complete training batches and a separate evaluation loop. In the lab trainer, validation ordinarily follows each individual epoch. This project deliberately uses the selected alternative: complete all five training epochs first, then validate once. The batch update and evaluation mechanics follow the same separation of training and evaluation responsibilities.
-
-There is no validation-based early stopping or choice of an earlier epoch. The final trained model is the model evaluated. If a future run overrides `--epochs`, the same rule applies: all requested training epochs finish before its single validation pass.
+There is no validation-based early stopping or choice of an earlier epoch.
+The final checkpoint contains the last requested epoch's weights and metrics.
 
 ## 17. Metrics and the majority baseline
 
@@ -836,8 +826,8 @@ Each run contains:
 | File | Contents and update timing |
 | --- | --- |
 | `config.json` | Actual arguments, model name, device, PyTorch version, dataset summary, prediction threshold, validation schedule, and baseline. Written before training. |
-| `history.json` | One entry per training epoch. Written after each epoch, then updated after the final validation pass. |
-| `training_curves.png` | Running training loss/accuracy and the single final validation point. |
+| `history.json` | One entry per epoch, with training metrics and that epoch’s validation result. |
+| `training_curves.png` | Two training window averages and one validation average per epoch. |
 | `confusion_matrix.png` | Final training-epoch and final validation binary matrices. |
 | `final.pt` | Trained model and optimizer state, schema, action order, configuration, epoch, task type, threshold, and metrics. |
 
@@ -959,7 +949,7 @@ Reducing batch size can reduce model and padded-metadata memory requirements. Be
 | Progress messages | [training_progress.py](CNN%20Models/training_progress.py) | Flushed stage and count/elapsed/ETA reporting. |
 | Shared settings | [training_config.json](CNN%20Models/training_config.json) | Default paths and training parameters. |
 
-The tests cover independent key/alias targets, multi-label loss and metrics, four-output model shapes, session isolation, lazy single-pass index loading, startup without preprocessing, five training phases before one validation phase, checkpoint timing, graphs, partial recovery, metadata reuse, hard links, and quota cleanup behavior.
+The tests cover independent key/alias targets, multi-label loss and metrics, four-output model shapes, session isolation, lazy single-pass index loading, startup without preprocessing, validation after each training epoch and recent-window plot averages, checkpoint timing, graphs, partial recovery, metadata reuse, hard links, and quota cleanup behavior.
 
 The schedule and startup tests use mocks to verify control flow without running a full model-training experiment. Architecture checks use inference on synthetic data. The test suite can be run from the project directory with:
 

@@ -1,6 +1,6 @@
 {
   "data": "/home/sheetjaa/Documents/Gitlab/3250_labs/MasterFile/CybE-3250-Mini-Project/processed_full_actions_recovered",
-  "output": "/home/sheetjaa/Documents/Gitlab/3250_labs/MasterFile/CybE-3250-Mini-Project/runs/mobilenetv3/20261205_163417_860045",
+  "output": "/home/sheetjaa/Documents/Gitlab/3250_labs/MasterFile/CybE-3250-Mini-Project/runs/efficientnet_b0/20261210_184230_591583",
   "epochs": 5,
   "batch_size": 8,
   "lr": 0.0001,
@@ -9,7 +9,7 @@
   "pretrained": true,
   "live_plots": true,
   "log_every": 8,
-  "model_name": "mobilenetv3",
+  "model_name": "efficientnet_b0",
   "device": "cpu",
   "torch_version": "2.11.0+cu128",
   "dataset": {
@@ -125,12 +125,35 @@
   },
   "target_type": "multilabel",
   "prediction_threshold": 0.5,
-  "validation_schedule": "after_training",
+  "validation_schedule": "each_epoch",
   "majority_action_targets": {
     "left": 0,
     "right": 0,
     "accelerate": 0,
     "brake": 0
   },
-  "validation_majority_baseline": 0.6246614818415388
+  "validation_majority_baseline": 0.6246614818415388,
+  "positive_loss_weights": {
+    "left": 1.004046082496643,
+    "right": 1.0185242891311646,
+    "accelerate": 1.1044161319732666,
+    "brake": 20.0
+  },
+  "metadata_excluded_paths": {
+    "context": [
+      "/car/steer",
+      "/collisions",
+      "/frame",
+      "/rng_state",
+      "/segment",
+      "/settings/seed",
+      "/simulation_time_s",
+      "/world/city/seed"
+    ],
+    "objects": [],
+    "roads": [],
+    "blocks": [],
+    "districts": []
+  },
+  "threshold_calibration": "per-action validation F1, grid 0.05 to 0.95"
 }

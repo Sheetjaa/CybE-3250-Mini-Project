@@ -42,6 +42,10 @@ def run_epoch(model, loader, device, optimizer=None, *, progress=None, log_every
     confusion = torch.zeros(len(LABEL_NAMES), 2, 2, dtype=torch.long)
     samples = exact_matches = 0
     saved_probabilities, saved_targets = [], []
+    # Like the labs' ProgressBoard: average recent batches, not the epoch so far.
+    plot_boundaries = {max(1, len(loader) // 2), len(loader)} if training else {len(loader)}
+    window_loss = window_samples = window_correct = window_steps = 0
+    window_x = 0.0
     if pos_weight is not None:
         pos_weight = pos_weight.to(device)
     started = time.monotonic()
@@ -61,12 +65,24 @@ def run_epoch(model, loader, device, optimizer=None, *, progress=None, log_every
             if training:
                 loss.backward()
                 optimizer.step()
-            total_loss += loss.item() * len(labels)
+            batch_loss = loss.item() * len(labels)
+            total_loss += batch_loss
             targets = labels.bool().cpu()
             predictions = (logits.detach().sigmoid() >= 0.5).cpu()
             if calibrate:
                 saved_probabilities.append(logits.detach().sigmoid().cpu())
                 saved_targets.append(targets)
+            window_loss += batch_loss
+            window_samples += len(labels)
+            window_correct += int((targets == predictions).sum())
+            window_steps += 1
+            window_x += step / len(loader)
+            if progress is not None and step in plot_boundaries:
+                fraction = window_x / window_steps if training else 1.0
+                progress(fraction, window_loss / window_samples,
+                         window_correct / (window_samples * len(LABEL_NAMES)))
+                window_loss = window_samples = window_correct = window_steps = 0
+                window_x = 0.0
             exact_matches += int((targets == predictions).all(dim=1).sum())
             samples += len(labels)
             offsets = 4 * torch.arange(len(LABEL_NAMES))
@@ -81,8 +97,6 @@ def run_epoch(model, loader, device, optimizer=None, *, progress=None, log_every
                 print(f"  {phase} {step}/{len(loader)} ({step/len(loader):.1%}; {samples} frames) "
                       f"loss={total_loss/count:.4f} per-action accuracy={accuracy:.2%} "
                       f"elapsed={elapsed:.1f}s ETA={eta:.0f}s", flush=True)
-                if progress is not None:
-                    progress(step / len(loader), total_loss / count, accuracy)
     if not samples:
         raise ValueError("Cannot evaluate an empty data loader")
     result = {"loss": total_loss / samples, **action_metrics(confusion, exact_matches, samples),
@@ -112,41 +126,49 @@ def validate_loaders(loaders):
 
 def fit_then_validate(model, loaders, device, optimizer, epochs, output, plots, *, log_every=8, checkpoint=None,
                       pos_weight=None, calibrate=False):
-    """Finish every training epoch before a single held-out validation pass."""
+    """Plot batch-window training means and validate after each epoch, like the labs."""
     history = []
     for epoch in range(1, epochs + 1):
-        print(f"Training epoch {epoch}/{epochs} (validation follows all training)", flush=True)
+        print(f"Training epoch {epoch}/{epochs}", flush=True)
         train = run_epoch(model, loaders["train"], device, optimizer,
                           progress=lambda fraction, loss, accuracy: plots.update(
                               "train", epoch - 1 + fraction, loss, accuracy), log_every=log_every,
                           pos_weight=pos_weight)
         history.append({"epoch": epoch, "train": train, "val": None})
         (output / "history.json").write_text(json.dumps(history, indent=2) + "\n")
+        # Retain the current trained weights even if validation fails.
+        if checkpoint is not None:
+            checkpoint(history[-1])
+        print(f"Validation epoch {epoch}/{epochs}", flush=True)
+        val = run_epoch(model, loaders["val"], device, log_every=log_every,
+                        pos_weight=pos_weight, calibrate=calibrate and epoch == epochs)
+        history[-1]["val"] = val
+        (output / "history.json").write_text(json.dumps(history, indent=2) + "\n")
+        plots.update("val", epoch, val["loss"], val["accuracy"])
+        with stage("Saving training/validation confusion graphs"):
+            plots.confusion(train["confusion_matrix"], val["confusion_matrix"], epoch)
+        if checkpoint is not None:
+            checkpoint(history[-1])
         print(f"Epoch {epoch}: train loss {train['loss']:.4f}, "
-              f"per-action accuracy {train['accuracy']:.2%}", flush=True)
-    # Preserve the trained model even if the later held-out evaluation fails.
-    if checkpoint is not None:
-        checkpoint(history[-1])
-    print(f"All {epochs} training epochs complete. Starting the only validation pass.", flush=True)
-    val = run_epoch(model, loaders["val"], device, log_every=log_every,
-                    pos_weight=pos_weight, calibrate=calibrate)
+              f"per-action accuracy {train['accuracy']:.2%}; "
+              f"validation loss {val['loss']:.4f}, per-action accuracy {val['accuracy']:.2%}, "
+              f"exact match {val['exact_match_accuracy']:.2%}", flush=True)
     if calibrate:
         (output / 'thresholds.json').write_text(json.dumps(val['prediction_thresholds'], indent=2) + '\n')
         print(f"Calibrated action thresholds: {val['prediction_thresholds']}", flush=True)
         for name, metrics in val['calibrated']['per_class'].items():
             print(f"  {name}: {metrics}", flush=True)
         print(val['calibration_note'], flush=True)
-    history[-1]["val"] = val
-    (output / "history.json").write_text(json.dumps(history, indent=2) + "\n")
-    # A single point at the final epoch represents the one final model evaluation.
-    plots.update("val", epochs, val["loss"], val["accuracy"])
-    with stage("Saving final training/validation confusion graphs"):
-        plots.confusion(history[-1]["train"]["confusion_matrix"], val["confusion_matrix"], epochs)
-    if checkpoint is not None:
-        checkpoint(history[-1])
-    print(f"Final validation: loss {val['loss']:.4f}, per-action accuracy {val['accuracy']:.2%}, "
-          f"exact match {val['exact_match_accuracy']:.2%}", flush=True)
     return history
+
+
+def training_device(requested="auto"):
+    """Prefer CUDA automatically; an explicit CUDA request must not fall back."""
+    if requested == "cuda" and not torch.cuda.is_available():
+        raise ValueError("CUDA was requested but is unavailable. Check the NVIDIA driver and CUDA-enabled PyTorch.")
+    if requested == "auto":
+        requested = "cuda" if torch.cuda.is_available() else "cpu"
+    return torch.device(requested)
 
 
 def main(model_name="efficientnet_b0", argv=None):
@@ -159,12 +181,14 @@ def main(model_name="efficientnet_b0", argv=None):
     parser.add_argument("--batch-size", type=int, default=settings["batch_size"])
     parser.add_argument("--lr", type=float, default=settings["learning_rate"])
     parser.add_argument("--seed", type=int, default=settings["seed"])
+    parser.add_argument("--device", choices=("auto", "cuda", "cpu"), default="auto",
+                        help="Training and validation device; auto prefers the NVIDIA GPU.")
     parser.add_argument("--threads", type=int, default=settings["threads"])
     parser.add_argument("--pretrained", action=argparse.BooleanOptionalAction, default=settings["pretrained"])
     parser.add_argument("--live-plots", action=argparse.BooleanOptionalAction, default=settings["live_plots"],
                         help="Display updating plots in notebooks or a graphical Python session; PNGs are always saved.")
     parser.add_argument("--log-every", type=int, default=settings["log_every"],
-                        help="Refresh plots and print cumulative loss/accuracy every N batches.")
+                        help="Print cumulative loss/accuracy every N batches; plots use two training windows per epoch.")
     args = parser.parse_args(argv)
     if min(args.epochs, args.batch_size, args.threads, args.log_every) < 1 or args.lr <= 0:
         parser.error("Epochs, batch size, threads, log interval and learning rate must be positive")
@@ -172,7 +196,7 @@ def main(model_name="efficientnet_b0", argv=None):
         args.output = new_run_path(settings, model_name)
     if args.output.exists():
         parser.error(f"Output already exists: {args.output}; choose a new --output")
-    device = torch.device("cpu")
+    device = torch.device("cuda") if torch.cuda.is_available() else "cpu"
     print(f"Using device: {device}", flush=True)
     print(f"Starting {model_name}: {args.epochs} epochs, batch size {args.batch_size}", flush=True)
     print(f"Results will be saved to {args.output.resolve()}", flush=True)
@@ -212,7 +236,7 @@ def main(model_name="efficientnet_b0", argv=None):
     args.output.mkdir(parents=True)
     config = {key: str(value) if isinstance(value, Path) else value for key, value in vars(args).items()}
     config.update(model_name=model_name, device=str(device), torch_version=str(torch.__version__), dataset=summary,
-                  target_type="multilabel", prediction_threshold=0.5, validation_schedule="after_training",
+                  target_type="multilabel", prediction_threshold=0.5, validation_schedule="each_epoch",
                   majority_action_targets=majority, validation_majority_baseline=baseline)
     if pos_weight is not None:
         config.update(positive_loss_weights=dict(zip(LABEL_NAMES, pos_weight.tolist())),
@@ -235,7 +259,7 @@ def main(model_name="efficientnet_b0", argv=None):
                             "target_type": "multilabel", "prediction_threshold": 0.5,
                             "prediction_thresholds": config['prediction_thresholds'],
                             "epoch": entry["epoch"], "metrics": entry, "config": config,
-                            "validation_schedule": "after_training",
+                            "validation_schedule": "each_epoch",
                             "optimizer_state": optimizer.state_dict()}, temporary)
                 temporary.replace(args.output / "final.pt")
             finally:
