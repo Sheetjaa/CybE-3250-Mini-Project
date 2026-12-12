@@ -1,7 +1,9 @@
 """Drive using the trained image + world EfficientNet-B0 checkpoint."""
+from dataclasses import replace
 from pathlib import Path
 import sys
 
+from recorder import frame_image, world_with_pixel_boxes
 from simulation import Action
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -16,15 +18,17 @@ def latest_checkpoint():
 
 
 def decode_actions(probabilities, label_names, threshold):
-    """Match the game's keyboard semantics, including opposing steering keys."""
+    """Resolve conflicting model controls before applying them in the game."""
     pressed = {name for name, probability in zip(label_names, probabilities)
                if probability >= (threshold[name] if isinstance(threshold, dict) else threshold)}
-    return Action(accelerate='accelerate' in pressed, brake_reverse='brake' in pressed,
+    braking = 'brake' in pressed
+    return Action(accelerate='accelerate' in pressed and not braking, brake_reverse=braking,
                   steering=int('right' in pressed) - int('left' in pressed))
 
 
 class EfficientNetBot:
     requires_render = True
+    acceleration_scale = 1.5
 
     def __init__(self, checkpoint=None, device='auto', threshold=None, threads=4):
         import torch
@@ -49,9 +53,18 @@ class EfficientNetBot:
                       if isinstance(self.threshold, dict) else [self.threshold])
         if not all(0 < value < 1 for value in thresholds):
             raise ValueError('Prediction threshold must be between 0 and 1')
+        if threshold is None:
+            self.threshold = (dict(self.threshold) if isinstance(self.threshold, dict)
+                              else dict.fromkeys(self.label_names, self.threshold))
+            for name in ('left', 'right'):
+                baseline = self.threshold[name]
+                self.threshold[name] = max(baseline, min(0.95, round(baseline + 0.15, 4)))
+            self.threshold['brake'] = 0.90
         self.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu') if device == 'auto' else torch.device(device)
         torch.set_num_threads(threads)
         self.schema = WorldSchema.from_dict(saved['metadata_schema'])
+        self.uses_pixel_boxes = any(path == '/bbox_pixels' or path.startswith('/bbox_pixels/')
+                                    for path in self.schema.fields['objects'])
         self.model = build_model(pretrained=False, metadata_schema=self.schema)
         self.model.load_state_dict(saved['model_state'], strict=True)
         self.model.to(self.device).eval()
@@ -61,13 +74,13 @@ class EfficientNetBot:
 
     def act_frame(self, observation, surface):
         """Use the current scene before HUD overlays, paired with its world state."""
-        import pygame
-        from PIL import Image
-
         if surface is None:
             raise ValueError('EfficientNetBot requires a rendered scene')
-        image = Image.frombytes('RGB', surface.get_size(), pygame.image.tobytes(surface, 'RGB'))
-        return self.predict_image(observation, image)
+        image = frame_image(surface)
+        if self.uses_pixel_boxes:
+            observation = dict(observation, world=world_with_pixel_boxes(observation['world'], image.size))
+        action = self.predict_image(observation, image)
+        return replace(action, acceleration_scale=self.acceleration_scale) if action.accelerate else action
 
     def predict_image(self, observation, image):
         """Shared runtime path for game frames and recorded-frame evaluation."""

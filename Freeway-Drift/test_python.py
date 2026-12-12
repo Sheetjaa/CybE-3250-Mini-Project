@@ -459,6 +459,19 @@ class RecordingTests(unittest.TestCase):
                         DrivingRecorder(tmp, observation, **{field: value})
             self.assertEqual(list(Path(tmp).iterdir()), [])
 
+    def test_error_closes_recording_and_keeps_it_incomplete(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            observation = World().observe()
+            recorder = DrivingRecorder(tmp, observation)
+            recorder.capture(observation, Action())
+            recorder.close('error', observation)
+            self.assertTrue(recorder.frames.closed)
+            self.assertTrue(recorder.events.closed)
+            metadata = json.loads((recorder.path / 'session.json').read_text())
+            self.assertFalse(metadata['completed'])
+            self.assertEqual(metadata['stop_reason'], 'error')
+            self.assertEqual(metadata['frame_count'], 1)
+
     def test_every_frame_streams_and_actions_reproduce_next_state(self):
         with tempfile.TemporaryDirectory() as tmp:
             w = World(traffic=False)

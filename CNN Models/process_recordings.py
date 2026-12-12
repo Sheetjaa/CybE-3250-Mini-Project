@@ -98,9 +98,15 @@ def recording_paths(root):
     return selected
 
 
+def recording_signature(path):
+    stat = path.stat()
+    return {"bytes": stat.st_size, "mtime_ns": stat.st_mtime_ns, "frames_file": path.name}
+
+
 def collect_samples(root, allow_incomplete, session_names=None):
     sessions = []
     skipped = Counter()
+    sources = {}
     paths = recording_paths(root)
     if session_names is not None:
         requested = set(session_names)
@@ -120,6 +126,7 @@ def collect_samples(root, allow_incomplete, session_names=None):
                 skipped["incomplete_sessions"] += 1
                 print(f"Warning: skipping unfinished recording {session.name}", file=sys.stderr)
                 continue
+        signature = recording_signature(path)
         samples = []
         seen = set()
         reporter = Progress(f"Scanning recording {session.name}", metadata.get("frame_count"), unit="rows")
@@ -154,12 +161,14 @@ def collect_samples(root, allow_incomplete, session_names=None):
                                 record_frame=row.get("record_frame"),
                                 simulation_time_s=row.get("simulation_time_s")))
         if samples:
-            sessions.append((session.relative_to(root).as_posix(), samples))
+            name = session.relative_to(root).as_posix()
+            sessions.append((name, samples))
+            sources[name] = signature
         reporter.finish()
         print(f"Found {len(samples)} usable labeled frames in {session.name}", flush=True)
     if not sessions:
         raise ValueError("No labeled screenshots found. Check recordings and keys_held.")
-    return sessions, skipped
+    return sessions, skipped, sources
 
 
 def split_sessions(sessions, val_fraction, test_fraction, seed):
@@ -186,9 +195,13 @@ def reusable_metadata(export, recordings_root):
     if not export.is_dir():
         print(f"No previous export at {export}; metadata will be created as needed.", flush=True)
         return {}
+    signature_path = export / "full_run_sources.json"
+    if not signature_path.is_file():
+        print(f"No source signatures in {export}; metadata will be created from the recordings.", flush=True)
+        return {}
     with stage(f"Finding reusable metadata in {export}"):
         summary = json.loads((export / "summary.json").read_text())
-        signature = json.loads((export / "full_run_sources.json").read_text())
+        signature = json.loads(signature_path.read_text())
         if (summary.get("dataset_version") != DATASET_VERSION or
                 summary.get("target_type") != "multilabel" or summary.get("label_names") != LABEL_NAMES or
                 signature.get("recordings_root") != str(recordings_root.resolve())):
@@ -196,10 +209,9 @@ def reusable_metadata(export, recordings_root):
         valid_recordings = set()
         for recording in recording_paths(recordings_root):
             name = recording.parent.relative_to(recordings_root).as_posix()
-            stat = recording.stat()
             saved = signature.get("sources", {}).get(name, {})
-            if (saved.get("bytes") == stat.st_size and saved.get("mtime_ns") == stat.st_mtime_ns
-                    and saved.get("frames_file", "frames.jsonl.gz") == recording.name):
+            current = recording_signature(recording)
+            if current == {"frames_file": "frames.jsonl.gz", **saved}:
                 valid_recordings.add(str(recording.resolve()))
         total = sum(info["samples"] for info in summary["splits"].values())
         reporter = Progress("Indexing reusable metadata", total, every=5000, unit="frames")
@@ -239,7 +251,7 @@ def prepare(args):
         raise ValueError("Output must be separate from the recordings directory")
     if output.exists():
         raise ValueError(f"Output already exists: {output}; choose a new --output directory")
-    sessions, skipped = collect_samples(root, args.allow_incomplete, getattr(args, "sessions", None))
+    sessions, skipped, sources = collect_samples(root, args.allow_incomplete, getattr(args, "sessions", None))
     limit = getattr(args, "max_samples_per_session", None)
     if limit is not None:
         if limit < 1:
@@ -317,9 +329,7 @@ def prepare(args):
                                 if storage == "linked":
                                     image.verify()
                                 else:
-                                    image.convert("RGB").resize(
-                                        (224, 224), Image.Resampling.BILINEAR
-                                    ).save(staging / relative)
+                                    image.convert("RGB").save(staging / relative, compress_level=1)
                         except (OSError, ValueError) as exc:
                             if isinstance(exc, OSError) and exc.errno in (errno.EDQUOT, errno.ENOSPC):
                                 raise
@@ -348,9 +358,13 @@ def prepare(args):
             (staging / "metadata_schema.json").write_text(
                 json.dumps(schema.to_dict(), indent=2) + "\n", encoding="utf-8")
             (staging / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+            for name, source in sources.items():
+                if recording_signature(root / name / source["frames_file"]) != source:
+                    raise ValueError(f"Recording {name} changed during export; retry with a stable source")
             signature = getattr(args, "source_signature", None)
-            if signature is not None:
-                (staging / "full_run_sources.json").write_text(json.dumps(signature, indent=2) + "\n", encoding="utf-8")
+            if signature is None:
+                signature = {"recordings_root": str(root), "sources": sources}
+            (staging / "full_run_sources.json").write_text(json.dumps(signature, indent=2) + "\n", encoding="utf-8")
             staging.rename(output)
     except BaseException:
         with stage(f"Removing incomplete temporary export {staging.name}"):

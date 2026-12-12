@@ -1,4 +1,4 @@
-"""Prepare and reuse the same full session split for every CNN, on first Run."""
+"""Resolve EfficientNet-B0 settings and prepared datasets."""
 
 import argparse
 from datetime import datetime

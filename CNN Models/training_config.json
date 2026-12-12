@@ -2,7 +2,6 @@
   "recordings": "Freeway-Drift/recordings",
   "data": "processed_full_actions_recovered",
   "storage_mode": "linked",
-  "reuse_metadata_from": "processed_full_actions",
   "runs": "runs",
   "epochs": 5,
   "batch_size": 8,

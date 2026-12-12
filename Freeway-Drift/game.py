@@ -4,6 +4,7 @@ import importlib
 import math
 import secrets
 from pathlib import Path
+from pickle import UnpicklingError
 import sys
 import time
 
@@ -189,7 +190,8 @@ def run(args):
                                     try:
                                         model_policy = EfficientNetBot(args.checkpoint, args.device,
                                                                        args.threshold, args.threads)
-                                    except (ImportError, OSError, ValueError, RuntimeError, KeyError) as exc:
+                                    except (ImportError, OSError, ValueError, RuntimeError, KeyError,
+                                            EOFError, UnpicklingError) as exc:
                                         print(f'Cannot enable EfficientNet: {exc}', flush=True)
                                         continue
                                 switching_to_model = policy is not model_policy

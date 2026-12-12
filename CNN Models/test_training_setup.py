@@ -1,6 +1,6 @@
 """Verify full-run setup and session isolation without training any model."""
 
-import importlib
+import efficientnet_b0
 import gzip
 import json
 from pathlib import Path
@@ -71,7 +71,7 @@ class FullRunSetupTests(unittest.TestCase):
             self.assertIn("unfinished", excluded["session-1"])
             self.assertEqual(set(sources), set(sessions))
 
-    def test_defaults_and_every_model_entry_point_without_training(self):
+    def test_defaults_and_efficientnet_entry_point_without_training(self):
         settings = load_settings()
         self.assertEqual(settings["epochs"], 5)
         self.assertEqual(settings["validation_fraction"], 1 / 3)
@@ -80,10 +80,9 @@ class FullRunSetupTests(unittest.TestCase):
         second = new_run_path(settings, "efficientnet_b0")
         self.assertNotEqual(first, second)
         self.assertEqual(first.parent.name, "efficientnet_b0")
-        for name in ("efficientnet_b0", "resnet18", "mobilenetv3", "convnext_tiny"):
-            with self.subTest(model=name), patch("cnn_training.main") as main:
-                importlib.import_module(name).main()
-                main.assert_called_once_with(name)
+        with patch("cnn_training.main") as main:
+            efficientnet_b0.main()
+            main.assert_called_once_with()
 
     def test_explicit_verification_detects_changed_sources(self):
         import os
@@ -132,7 +131,7 @@ class FullRunSetupTests(unittest.TestCase):
                     patch("cnn_training.validate_loaders", side_effect=AssertionError("preflight")), \
                     patch("efficientnet_b0.build_model", side_effect=RuntimeError("stop before model creation")):
                 with self.assertRaisesRegex(RuntimeError, "stop before model creation"):
-                    cnn_training.main("efficientnet_b0", arguments)
+                    cnn_training.main(arguments)
 
 
 if __name__ == "__main__":

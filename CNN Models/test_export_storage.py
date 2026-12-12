@@ -7,10 +7,13 @@ import json
 import os
 from pathlib import Path
 import tempfile
+from argparse import Namespace
 import unittest
 from unittest.mock import patch
 
-from process_recordings import get_dataloaders, link_or_reference
+from PIL import Image
+
+from process_recordings import get_dataloaders, link_or_reference, prepare
 import test_training_setup as fixtures
 from training_setup import ensure_full_dataset
 
@@ -46,6 +49,26 @@ class ExportStorageTests(unittest.TestCase):
             new_schema = json.loads((new / "metadata_schema.json").read_text())
             self.assertEqual(set(new_schema["sections"]["context"]["/scene_id"]["categories"]),
                              set(summary["splits"]["train"]["sessions"]))
+
+    def test_direct_export_can_reuse_metadata_and_preserves_image_resolution(self):
+        with tempfile.TemporaryDirectory() as directory, redirect_stdout(io.StringIO()):
+            root = Path(directory)
+            recordings = root / "recordings"
+            fixtures.FullRunSetupTests().make_recordings(recordings)
+            original = root / "original"
+            args = Namespace(recordings=recordings, output=original, allow_incomplete=False,
+                             val_fraction=1 / 3, test_fraction=0, seed=42, dry_run=False,
+                             storage_mode="copy")
+            prepare(args)
+            row = json.loads((original / "manifest.jsonl").read_text().splitlines()[0])
+            with Image.open(original / row["image"]) as image:
+                self.assertEqual(image.size, (4, 4))
+            args.output = root / "reused"
+            args.storage_mode = "linked"
+            args.reuse_metadata_from = original
+            summary = prepare(args)
+            self.assertEqual(summary["metadata_reused"], 6)
+            self.assertEqual(summary["metadata_created"], 0)
 
     def test_changed_recording_does_not_reuse_its_metadata(self):
         with tempfile.TemporaryDirectory() as directory, redirect_stdout(io.StringIO()):
@@ -98,8 +121,8 @@ class ExportStorageTests(unittest.TestCase):
             with patch("training_setup.prepare", side_effect=AssertionError("processing attempted")), \
                     redirect_stdout(io.StringIO()), redirect_stderr(error):
                 with self.assertRaises(SystemExit) as stopped:
-                    main("efficientnet_b0", ["--data", str(Path(directory) / "missing"),
-                                            "--output", str(Path(directory) / "run")])
+                    main(["--data", str(Path(directory) / "missing"),
+                          "--output", str(Path(directory) / "run")])
             self.assertEqual(stopped.exception.code, 1)
             self.assertIn("CNN scripts do not prepare data", error.getvalue())
             self.assertNotIn("usage:", error.getvalue())

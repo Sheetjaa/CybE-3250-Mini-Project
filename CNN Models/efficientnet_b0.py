@@ -19,7 +19,7 @@ LEARNING_RATE = 1e-4
 
 
 def build_model(num_classes=NUM_CLASSES, pretrained=True, *, metadata_schema=None):
-    """Combine this CNN's image features with the shared full-world encoder."""
+    """Combine EfficientNet-B0 image features with the world metadata encoder."""
     if metadata_schema is None:
         raise ValueError("Load metadata_schema.json and pass metadata_schema=schema")
     weights = EfficientNet_B0_Weights.DEFAULT if pretrained else None
@@ -30,7 +30,7 @@ def build_model(num_classes=NUM_CLASSES, pretrained=True, *, metadata_schema=Non
 
 
 def get_transform():
-    """Shared preprocessing for a fair comparison across all four models."""
+    """Apply the image preprocessing used for training and inference."""
     return transforms.Compose([
         transforms.Resize((IMAGE_SIZE, IMAGE_SIZE)),
         transforms.ToTensor(),  # Convert an RGB PIL image to a float CHW tensor.
@@ -43,7 +43,7 @@ def get_transform():
 
 def main():
     from cnn_training import main as train
-    train("efficientnet_b0")
+    train()
 
 
 if __name__ == "__main__":

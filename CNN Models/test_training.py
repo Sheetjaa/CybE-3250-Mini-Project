@@ -108,8 +108,11 @@ class TrainingTests(unittest.TestCase):
             bot = EfficientNetBot(path, device='cpu', threads=2)
             action = bot.predict_image(observation, image)
             torch.testing.assert_close(torch.tensor(list(bot.probabilities.values())), expected)
-            self.assertEqual(bot.threshold, thresholds)
-            self.assertEqual(action, decode_actions(expected.tolist(), LABEL_NAMES, thresholds))
+            effective_thresholds = dict(thresholds, left=.35, right=.95, brake=.90)
+            self.assertEqual(bot.threshold, effective_thresholds)
+            self.assertEqual(action, decode_actions(expected.tolist(), LABEL_NAMES, effective_thresholds))
+            override = EfficientNetBot(path, device='cpu', threads=2, threshold=.6)
+            self.assertEqual(override.threshold, .6)
 
     def test_validation_follows_each_epoch_without_training_a_model(self):
         import json
@@ -224,7 +227,7 @@ class TrainingTests(unittest.TestCase):
             self.assertAlmostEqual(point[1], expected.item(), places=6)
         self.assertAlmostEqual(metrics['accuracy'], 4 / 7)
 
-    def test_all_four_models_have_four_independent_logits(self):
+    def test_efficientnet_has_four_independent_logits(self):
         torch.set_num_threads(2)
         schema, observation = demo_metadata()
         image = torch.zeros(3, 224, 224)
@@ -233,15 +236,12 @@ class TrainingTests(unittest.TestCase):
             (image, schema.encode(observation), [0, 1, 0, 1])])
         self.assertEqual(targets.shape, (2, 4))
         self.assertEqual(targets.dtype, torch.float32)
-        for name in ("efficientnet_b0", "resnet18", "mobilenetv3", "convnext_tiny"):
-            with self.subTest(model=name):
-                model = importlib.import_module(name).build_model(pretrained=False, metadata_schema=schema)
-                model.eval()
-                with torch.inference_mode():
-                    logits = model(images, metadata)
-                self.assertEqual(logits.shape, (2, 4))
-                self.assertTrue(torch.isfinite(logits).all())
-                del model
+        model = importlib.import_module("efficientnet_b0").build_model(pretrained=False, metadata_schema=schema)
+        model.eval()
+        with torch.inference_mode():
+            logits = model(images, metadata)
+        self.assertEqual(logits.shape, (2, 4))
+        self.assertTrue(torch.isfinite(logits).all())
 
     def test_old_combined_export_is_rejected(self):
         import json
