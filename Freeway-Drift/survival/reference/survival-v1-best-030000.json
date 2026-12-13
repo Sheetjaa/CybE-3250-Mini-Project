@@ -1,0 +1,6 @@
+{
+  "source": "Freeway-Drift/curriculum_runs/survival-v1/best-030000.pt",
+  "sha256": "7f4f120873beafa73c290c6ba24b2cfcb1b130ee72313de1d044fb8e247b9d5d",
+  "format": "freeway-survival-v1",
+  "description": "Pure DQN, 30,000 decisions; original 20-second survival baseline"
+}
