@@ -41,10 +41,8 @@ def label_for_keys(keys):
     return [int(key in canonical) for key in ACTION_KEYS]
 
 
-def read_rows(path, allow_incomplete=False):
-    """Stream JSONL, optionally recovering complete rows from an interrupted gzip."""
+def read_rows(path):
     opener = gzip.open if path.suffix == ".gz" else open
-    line_number = 0
     try:
         with opener(path, "rt", encoding="utf-8") as stream:
             for line_number, line in enumerate(stream, 1):
@@ -53,49 +51,18 @@ def read_rows(path, allow_incomplete=False):
                 try:
                     row = json.loads(line)
                 except json.JSONDecodeError:
-                    if allow_incomplete and not line.endswith("\n"):
-                        print(f"Warning: ignored partial final row in {path}", file=sys.stderr)
-                        return
                     raise ValueError(f"Invalid JSON in {path}:{line_number}") from None
                 if not isinstance(row, dict):
                     raise ValueError(f"Expected an object in {path}:{line_number}")
                 yield line_number, row
     except EOFError:
-        if not allow_incomplete:
-            raise ValueError(f"Truncated gzip: {path}; use --allow-incomplete to recover rows") from None
-        print(f"Warning: recovered {line_number} complete rows from truncated {path}", file=sys.stderr)
-
-
-def session_is_usable(metadata):
-    recovery = metadata.get("recovery", {})
-    return metadata.get("completed") is True or (
-        recovery.get("status") in {"verified_prefix", "verified_snapshots"}
-        and recovery.get("training_ready") is True)
-
-
-def session_metadata_path(session):
-    recovered = session / "session.recovered.json"
-    return recovered if recovered.is_file() else session / "session.json"
+        raise ValueError(f"Truncated gzip: {path}") from None
 
 
 def recording_paths(root):
-    """Prefer an explicitly verified recovery artifact; leave originals intact."""
     paths = sorted(root.rglob("frames.jsonl.gz"))
     paths += sorted(p for p in root.rglob("frames.jsonl") if not p.with_suffix(".jsonl.gz").exists())
-    selected = []
-    for path in paths:
-        metadata_path = session_metadata_path(path.parent)
-        if metadata_path.is_file():
-            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-            if metadata.get("recovery", {}).get("status") in {"verified_prefix", "verified_snapshots"}:
-                filename = metadata["recovery"].get("frames_file")
-                if filename != "frames.recovered.jsonl.gz":
-                    raise ValueError(f"Invalid recovery artifact in {metadata_path}")
-                path = path.parent / filename
-                if not path.is_file():
-                    raise ValueError(f"Missing verified recovery artifact: {path}")
-        selected.append(path)
-    return selected
+    return paths
 
 
 def recording_signature(path):
@@ -103,7 +70,7 @@ def recording_signature(path):
     return {"bytes": stat.st_size, "mtime_ns": stat.st_mtime_ns, "frames_file": path.name}
 
 
-def collect_samples(root, allow_incomplete, session_names=None):
+def collect_samples(root, session_names=None):
     sessions = []
     skipped = Counter()
     sources = {}
@@ -119,10 +86,10 @@ def collect_samples(root, allow_incomplete, session_names=None):
     for path in paths:
         session = path.parent
         metadata = {}
-        metadata_path = session_metadata_path(session)
+        metadata_path = session / "session.json"
         if metadata_path.exists():
             metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-            if metadata.get("completed") is False and not session_is_usable(metadata) and not allow_incomplete:
+            if metadata.get("completed") is False:
                 skipped["incomplete_sessions"] += 1
                 print(f"Warning: skipping unfinished recording {session.name}", file=sys.stderr)
                 continue
@@ -130,7 +97,7 @@ def collect_samples(root, allow_incomplete, session_names=None):
         samples = []
         seen = set()
         reporter = Progress(f"Scanning recording {session.name}", metadata.get("frame_count"), unit="rows")
-        for line_number, row in read_rows(path, allow_incomplete):
+        for line_number, row in read_rows(path):
             reporter.update(line_number)
             image = row.get("image")
             if not image:
@@ -181,7 +148,7 @@ def split_sessions(sessions, val_fraction, test_fraction, seed):
     if n_val + n_test >= n:
         raise ValueError(
             f"Found {n} usable recording(s); need more recordings for these splits. "
-            "Use --allow-incomplete to include interrupted sessions, or set "
+            "Set "
             "--val-fraction 0 / --test-fraction 0 for splits you do not need.")
     return {"val": sessions[:n_val], "test": sessions[n_val:n_val+n_test],
             "train": sessions[n_val+n_test:]}
@@ -251,7 +218,7 @@ def prepare(args):
         raise ValueError("Output must be separate from the recordings directory")
     if output.exists():
         raise ValueError(f"Output already exists: {output}; choose a new --output directory")
-    sessions, skipped, sources = collect_samples(root, args.allow_incomplete, getattr(args, "sessions", None))
+    sessions, skipped, sources = collect_samples(root, getattr(args, "sessions", None))
     limit = getattr(args, "max_samples_per_session", None)
     if limit is not None:
         if limit < 1:
@@ -308,7 +275,7 @@ def prepare(args):
                 for session, samples in groups:
                     reporter = Progress(f"Reading {session} for {split} export", unit="rows")
                     selected = {sample["row_number"]: sample for sample in samples}
-                    for line_number, row in read_rows(Path(samples[0]["recording"]), args.allow_incomplete):
+                    for line_number, row in read_rows(Path(samples[0]["recording"])):
                         reporter.update(line_number)
                         if line_number not in selected:
                             continue
@@ -469,8 +436,7 @@ def main():
     parser.add_argument("--sessions", nargs="+", help="Only include these recording directory names.")
     parser.add_argument("--max-samples-per-session", type=int,
                         help="Randomly sample at most this many labeled frames per recording.")
-    parser.add_argument("--allow-incomplete", action="store_true",
-                        help="Include unfinished sessions and recover complete rows from truncated gzip.")
+
     parser.add_argument("--dry-run", action="store_true", help="Report counts without writing images.")
     parser.add_argument("--storage-mode", choices=("linked", "copy"), default="linked",
                         help="Link original images instead of duplicating them (default: linked).")

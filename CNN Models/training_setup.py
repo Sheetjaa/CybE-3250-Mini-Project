@@ -6,7 +6,7 @@ import json
 import os
 from pathlib import Path
 
-from process_recordings import DATASET_VERSION, LABEL_NAMES, PROJECT_ROOT, prepare, recording_paths, session_is_usable, session_metadata_path, split_sessions
+from process_recordings import DATASET_VERSION, LABEL_NAMES, PROJECT_ROOT, prepare, recording_paths, split_sessions
 from training_progress import Progress
 
 
@@ -45,12 +45,12 @@ def discover_sessions(root):
     for index, frames in enumerate(paths, 1):
         reporter.update(index)
         name = frames.parent.relative_to(root).as_posix()
-        metadata_path = session_metadata_path(frames.parent)
+        metadata_path = frames.parent / "session.json"
         if not metadata_path.is_file():
             excluded[name] = "missing session.json; completion cannot be verified"
             continue
         metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-        if not session_is_usable(metadata):
+        if metadata.get("completed") is not True:
             excluded[name] = "unfinished recording"
             continue
         if frames.suffix == ".gz":
@@ -61,10 +61,6 @@ def discover_sessions(root):
         sessions.append(name)
         stat = frames.stat()
         sources[name] = {"bytes": stat.st_size, "mtime_ns": stat.st_mtime_ns}
-        if metadata.get("recovery", {}).get("status") in {"verified_prefix", "verified_snapshots"}:
-            sources[name]["frames_file"] = frames.name
-            print(f"Using verified recovered rows: {name} "
-                  f"({metadata['recovery']['verified_rows']} frames; original data loss remains)", flush=True)
     reporter.finish()
     if len(sessions) < 2:
         raise ValueError(f"Need at least two complete usable recordings under {root}")
@@ -141,7 +137,7 @@ def ensure_full_dataset(settings):
     try:
         print("Preparing the shared full dataset before training. This first export can take a while.", flush=True)
         summary = prepare(argparse.Namespace(
-            recordings=root, output=output, allow_incomplete=False, sessions=sessions,
+            recordings=root, output=output, sessions=sessions,
             max_samples_per_session=None, val_fraction=settings["validation_fraction"],
             test_fraction=0, seed=settings["seed"], dry_run=False,
             storage_mode=settings.get("storage_mode", "linked"),
