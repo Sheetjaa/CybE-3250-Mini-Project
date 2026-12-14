@@ -171,6 +171,32 @@ def survival_curves(results, output):
     plt.close(fig)
 
 
+def plot_recovery(progress, output):
+    checks=progress['validation']
+    x=[row['decisions'] for row in checks]
+    fig,axes=plt.subplots(2,2,figsize=(11,7),layout='constrained')
+    for name,key in (('Deterministic','summary'),('Sampled','sampled')):
+        summaries=[row[key] if key=='summary' else row[key]['summary'] for row in checks]
+        axes[0,0].plot(x,[m['success_rate'] for m in summaries],marker='o',label=name)
+        axes[0,1].plot(x,[m['clean']/m['episodes'] for m in summaries],marker='o',label=name)
+    for cause in checks[0]['summary']['by_cause']:
+        axes[1,0].plot(x,[row['summary']['by_cause'][cause]['success_rate'] for row in checks],marker='o',label=cause)
+    updates=progress['optimization']
+    for key in ('policy_loss','value_loss','approx_kl'):
+        axes[1,1].plot([row['decisions'] for row in updates],[row[key] for row in updates],label=key)
+    axes[0,0].axhline(.90,ls=':',color='.45')
+    axes[1,0].axhline(.80,ls=':',color='.45')
+    for ax,title in zip(axes.flat,('Recovery success','Clean escapes','Deterministic success by cause','Optimizer')):
+        ax.set(title=title,xlabel='Decisions')
+        if ax is not axes[1,1]:
+            ax.set_ylim(0,1.04)
+            ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1))
+        ax.grid(alpha=.15)
+        ax.legend(fontsize=8)
+    fig.savefig(output,dpi=145)
+    plt.close(fig)
+
+
 def recovery_performance(matched, recovery, output):
     from collections import Counter
     from rl.behavior import RECOVERY_CAUSES

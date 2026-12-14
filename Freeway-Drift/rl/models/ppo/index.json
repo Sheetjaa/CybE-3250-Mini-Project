@@ -86,7 +86,9 @@
     "file": "best-gameplay.pt",
     "source": "experiments/ppo-gameplay-optimization-train/policy-060000.pt",
     "sha256": "96f211c87b337cdeb07f99f40ffefc11c9bfd5755a272d6901f5bb7d530ffa4d",
+    "intended_use": "normal driving and collision avoidance",
     "primary_inference": "deterministic",
+    "play_command": "../../.venv/bin/python Freeway-Drift/game.py --ppo-model best-gameplay",
     "gameplay_validation_gates": {
       "survival": true,
       "vehicle_collisions": true,
@@ -98,8 +100,13 @@
       "coverage": true,
       "distance": true
     },
-    "status": "gameplay-validation-passed",
+    "status": "confirmed-deployment",
     "curriculum_stage4_promoted": false,
+    "deterministic_evaluation": {
+      "independent_25_car_survival": {"60_seconds": [45, 50], "120_seconds": [36, 50], "300_seconds": [6, 10]},
+      "independent_parked_60_second_survival": [10, 18]
+    },
+    "known_limitations": "Survival declines over longer runs. Parked vehicles are a weakness, and stationary-obstacle retention remains below the formal curriculum gate.",
     "report": "../../experiments/ppo-gameplay-optimization/REPORT.md",
     "confirmation": "../../experiments/ppo-gameplay-optimization-confirmation/held_out.json"
   },
@@ -125,5 +132,32 @@
     "primary_inference": "deterministic",
     "curriculum_stage4_promoted": false,
     "report": "../../experiments/ppo-gameplay-refinement-validation/REPORT.md"
+  },
+  "recovery": {
+    "file": "recovery.pt",
+    "source": "experiments/ppo-specialized-recovery/policy-040000.pt",
+    "decisions": 40000,
+    "sha256": "2b88fc9d8606dec1dc2ffebd6f0b1f6b6c6f3939cd733cd659bf40c5051a6d11",
+    "intended_use": "standalone stuck, near-obstruction and post-contact recovery",
+    "status": "confirmed-deployment",
+    "primary_inference": "deterministic",
+    "play_command": "../../.venv/bin/python Freeway-Drift/game.py --ppo-model recovery",
+    "deterministic_evaluation": {
+      "independent_balanced_recovery": {"overall": [105, 120], "building_face": [11, 20]},
+      "independent_wall_oversampled_recovery": {"overall": [125, 140], "building_face": [26, 40], "macro_success_rate": 0.9333333333333333}
+    },
+    "known_limitations": "Building-face recovery is the weakest category. Failures often reverse and fall short of sustained contact-free forward driving.",
+    "report": "../../experiments/ppo-specialized-recovery/REPORT.md",
+    "confirmation": "../../experiments/ppo-specialized-recovery-held-out/summary.json",
+    "follow_up": "../../experiments/ppo-recovery-refined-held-out/summary.json"
+  },
+  "recovery-refined": {
+    "file": "recovery-refined.pt",
+    "sha256": "dcbd5d9aaef92135b53b1dd7e643366db4c32924f92e2168a82891c3030dd32a",
+    "source": "experiments/ppo-recovery-refined/policy-025000.pt",
+    "decisions": 25000,
+    "status": "experimental comparator",
+    "recommended": false,
+    "report": "../../experiments/ppo-recovery-refined/REPORT.md"
   }
 }

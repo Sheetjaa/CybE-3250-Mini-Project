@@ -4,8 +4,8 @@ from dataclasses import dataclass, replace
 import math
 import random
 
-from game.simulation import ROAD
-from game.city import on_city_road
+from simulation import ROAD
+from city import on_city_road
 from .environment import ACTIONS, ParkedCar, ParkedWorld, Spawn, geometry, place_car
 
 ACCELERATE_STRAIGHT = 1

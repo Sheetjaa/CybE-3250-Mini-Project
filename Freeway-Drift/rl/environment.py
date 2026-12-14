@@ -8,8 +8,8 @@ from math import cos, hypot, sin
 
 import numpy as np
 
-from game.city import on_city_road
-from game.simulation import Action, World, LIMIT
+from city import on_city_road
+from simulation import Action, World, LIMIT
 
 ACTIONS = tuple(Action(accelerate=motion == 0, brake_reverse=motion == 2, steering=steer)
                 for motion in range(3) for steer in (-1., 0., 1.))

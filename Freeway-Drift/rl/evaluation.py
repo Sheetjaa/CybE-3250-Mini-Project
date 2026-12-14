@@ -486,7 +486,7 @@ def contact_time(features, radius=25.):
 
 def traffic_maneuver_probe(world, snapshot, repeat):
     """Try bounded, paved counterfactuals from a saved simulator state for diagnosis only."""
-    from game.city import on_city_road
+    from city import on_city_road
     viable=[]
     for index,command in enumerate(ACTIONS):
         for held in (repeat,4*repeat):

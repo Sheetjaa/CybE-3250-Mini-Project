@@ -11,6 +11,7 @@ from time import perf_counter
 
 import torch
 
+from . import ROOT, archive_root, resolve_path
 from .dqn import DQN, Transition
 from .environment import ACTIONS, FOCUS_SCHEMA, TRAFFIC_SCHEMA, Environment, observation_schema
 from .evaluation import assess, assess_focus, assess_survival, rollout, summarize
@@ -18,7 +19,6 @@ from .scenarios import (TRAIN_CITIES, VALID_CITIES, LEGACY_TEST_CITIES, NEW_TEST
                         focus_scenario, focus_suite, obstacle_practice, obstacle_suite, sample, survival_scenario,
                         survival_suite, validation_suite)
 
-ROOT=Path(__file__).resolve().parents[1]
 CONFIG=ROOT/'configs/dqn.json'
 PPO_CONFIG=ROOT/'configs/ppo.json'
 FORMAT='freeway-dqn-run-v2'
@@ -47,7 +47,7 @@ def write_episode(path, episode):
 
 
 def load_run_config(path, stage, preset=None):
-    data=json.loads(Path(path).read_text())
+    data=json.loads(resolve_path(path).read_text())
     task={**data.get('task_defaults',{}),**data['stages'][str(stage)]}
     if task.get('future'):
         raise ValueError(f'Stage {stage} is reserved for {task["name"]}.')
@@ -81,20 +81,19 @@ def load_run_config(path, stage, preset=None):
 
 
 def model_path(value):
-    manifest=json.loads((ROOT/'models/dqn/index.json').read_text())
-    entry=manifest.get(str(value))
-    if entry is None:
-        return Path(value).expanduser()
-    local=ROOT/'models/dqn'/entry['file'] if 'file' in entry else None
-    return local if local is not None and local.is_file() else archive_root()/entry['archived']
-
-
-def archive_root():
-    override=os.getenv('FREEWAY_ARCHIVE')
-    if override:
-        return Path(override).expanduser().resolve()
-    data=json.loads((ROOT/'experiments/archive.json').read_text())
-    return (ROOT/data['snapshot']).resolve()
+    for algorithm in ('ppo','dqn'):
+        directory=ROOT/'models'/algorithm
+        entry=json.loads((directory/'index.json').read_text()).get(str(value))
+        if entry is None:
+            continue
+        local=directory/entry['file'] if 'file' in entry else None
+        if local is not None and local.is_file():
+            return local
+        if 'archived' in entry:
+            return archive_root()/entry['archived']
+        if 'source' in entry:
+            return resolve_path(ROOT/entry['source'])
+    return resolve_path(value)
 
 
 def checkpoint(path, config, agent, state, rng=None):
@@ -539,7 +538,7 @@ def run_ppo(config,out,*,resume=None,initial=None,extend=False):
 
     checkpoint(out/'final.pt',config,learner,state)
     if preserve_validation:
-        from visualization.plots import plot
+        from .visualization.plots import plot
         plot(out,out/'learning.png')
         live('ready for gameplay comparison' if gameplay_tuning else
              'validation passed' if state['promoted'] else 'stopped at validation gate')
@@ -556,7 +555,7 @@ def run_ppo(config,out,*,resume=None,initial=None,extend=False):
             evaluations[name][mode]=ppo_evaluation(policy,task,config,'fresh',stochastic=stochastic,
                                                     record=recorder(f'fresh-{name}-{mode}',fixed))
     write_json(out/'held_out.json',evaluations)
-    from visualization.plots import plot
+    from .visualization.plots import plot
     plot(out,out/'learning.png')
     qualified=state.get('focus_qualified',False) if focused else state['promoted']
     live(('focused practice qualified' if focused else 'promoted') if qualified else 'stopped at validation gate')
@@ -682,6 +681,193 @@ def run(config, out, *, resume=None, initial=None):
     live('complete')
 
 
+def recovery_refinement_rank(current, baseline, margin, wall_gain):
+    """Screen both modes on the same validation cases before comparing gains."""
+    pairs=[(current[mode]['summary'],baseline[mode]['summary']) for mode in ('deterministic','stochastic')]
+    wall='building obstruction'
+    deltas=[{cause:row['success_rate']-old['by_cause'][cause]['success_rate']
+             for cause,row in new['by_cause'].items()} for new,old in pairs]
+    walls=[delta[wall] for delta in deltas]
+    nonwall=[value for delta in deltas for cause,value in delta.items() if cause!=wall]
+    eps=1e-9
+    retention=min(nonwall)>=-margin-eps
+    clean=all(new['clean']/new['episodes']>=old['clean']/old['episodes']-margin-eps for new,old in pairs)
+    continuation=all(new['forward_continuation']/new['episodes']>=
+                     old['forward_continuation']/old['episodes']-margin-eps for new,old in pairs)
+    contacts=all(new['contact_frames']<=old['contact_frames']*1.1 for new,old in pairs)
+    overall=all(new['success_rate']>=old['success_rate']-eps for new,old in pairs)
+    improves_wall=min(walls)>=margin-eps and sum(walls)/2>=wall_gain-eps
+    eligible=retention and clean and continuation and contacts and overall and improves_wall
+    weakest=min(row['success_rate'] for new,_ in pairs for row in new['by_cause'].values())
+    score=[eligible,retention,clean,continuation,contacts,overall,sum(walls)/2,
+           sum(new['success_rate'] for new,_ in pairs)/2,weakest,sum(new['clean'] for new,_ in pairs),
+           -sum(new['additional_contacts'] for new,_ in pairs),-sum(new['contact_frames'] for new,_ in pairs),
+           sum(new['forward_continuation'] for new,_ in pairs),
+           -sum(new['mean_escape_seconds'] or 12. for new,_ in pairs)]
+    return dict(eligible=eligible,score=score,category_deltas=deltas,wall_gain=sum(walls)/2,
+                retention=retention,clean=clean,continuation=continuation,contacts=contacts,overall=overall)
+
+
+def specialized_recovery(args):
+    """Warm-start PPO on certified recovery scenarios and select on fixed validation."""
+    from concurrent.futures import ProcessPoolExecutor
+    from hashlib import sha256
+    from .behavior import RECOVERY_CAUSES, recovery_episode, recovery_metrics
+    from .evaluate import evaluate_recovery_group
+    from .visualization.plots import plot_recovery
+
+    out=args.output or ROOT/'experiments/ppo-specialized-recovery'
+    recovery=out/'last.resume.pt' if args.resume=='current' else args.resume
+    started=perf_counter()
+    original=read_checkpoint(recovery or args.start or 'best-gameplay')
+    if recovery:
+        if resolve_path(recovery).resolve()!=(out/'last.resume.pt').resolve():
+            raise ValueError('resume specialized recovery using the selected run’s last.resume.pt')
+        config=original['config']
+        bank_bytes=(out/'cases.json').read_bytes()
+        if config['recovery_bank_sha256']!=sha256(bank_bytes).hexdigest():
+            raise ValueError('recovery case bank changed since checkpointing')
+        rng=random.Random()
+        rng.setstate(original['scenario_rng'])
+        state=original['state']
+        progress=json.loads((out/'progress.json').read_text())
+        for key,counter in (('training','decisions'),('validation','decisions'),('optimization','decisions')):
+            progress[key]=[row for row in progress[key] if row[counter]<=original['decisions']]
+    else:
+        if not args.recovery_bank:
+            raise ValueError('specialized recovery needs --recovery-bank with certified training and validation cases')
+        bank_bytes=resolve_path(args.recovery_bank).read_bytes()
+        config=load_run_config(args.config or PPO_CONFIG,4,args.preset)
+        config['agent']=dict(original['config']['agent'],lr=args.learning_rate or .0001)
+        config['recovery_bank_sha256']=sha256(bank_bytes).hexdigest()
+        config['initialized_from']=str(model_path(args.start or 'best-gameplay'))
+        config.setdefault('training_mix',dict(zip(RECOVERY_CAUSES,(25,25,10,10,5,25))))
+        if args.seed is not None:
+            config['seed']=args.seed
+        rng=random.Random(config['seed'])
+        state=dict(episodes=0,best_score=[],mix_queue=[],training_seconds=0.,promoted=False)
+        progress=dict(training=[],validation=[],optimization=[],best=None)
+    base_seconds=state['training_seconds']
+    budget=args.decisions or config['decisions']
+    if budget<1 or budget>config['maximum_decisions'] or (recovery and budget<=original['decisions']):
+        raise ValueError(f'choose a recovery budget above the saved count and at most {config["maximum_decisions"]}')
+    config['decisions']=budget
+    bank=json.loads(bank_bytes)
+    train=[case for cause in RECOVERY_CAUSES for case in bank['training'][cause]]
+    fixed=[case for cause in RECOVERY_CAUSES for case in bank['validation'][cause]]
+    train_cities=[case['seed'] for case in train]
+    valid_cities=[case['seed'] for case in fixed]
+    if len(set(train_cities+valid_cities))!=len(train_cities)+len(valid_cities):
+        raise ValueError('recovery training and validation cases need distinct cities')
+    learner=agent_from_checkpoint(original,config,resume=bool(recovery))
+    if not recovery:
+        out.mkdir(parents=True,exist_ok=False)
+        (out/'cases.json').write_bytes(bank_bytes)
+    (out/'episodes').mkdir(exist_ok=True)
+    write_json(out/'configuration.json',dict(config,observation=original['schema'],train_cities=train_cities,
+                                             validation_cities=valid_cities,test_cities=[]))
+
+    def save(phase):
+        state['training_seconds']=base_seconds+perf_counter()-started
+        progress['training_seconds']=state['training_seconds']
+        write_json(out/'progress.json',progress)
+        checkpoint(out/'last.resume.pt',config,learner,state,rng)
+        write_json(out/'live.json',dict(algo='ppo',stage='recovery',phase=phase,decisions=learner.decisions,
+                                        decision_budget=budget,lr=config['agent']['lr'],ppo=learner.metrics,
+                                        best=progress['best'],validation=progress['validation'][-1]['summary']
+                                        if progress['validation'] else None))
+
+    def optimize(trace=False):
+        learner.optimize(trace=trace)
+        progress['optimization'].append(dict(decisions=learner.decisions,updates=learner.updates,**learner.metrics))
+        if trace and learner.trace is not None:
+            write_json(out/f'optimizer-{learner.decisions:06}.json',learner.trace)
+
+    def validate(pool):
+        number=learner.decisions
+        policy=out/f'policy-{number:06}.pt'
+        checkpoint(policy,config,learner,state)
+        outcomes={}
+        for mode in ('deterministic','stochastic'):
+            jobs=[pool.submit(evaluate_recovery_group,policy,out,f'decision-{number:06}',mode,
+                              list(enumerate(fixed))[i:i+10],661_077) for i in range(0,len(fixed),10)]
+            cases=[row for job in jobs for row in job.result()]
+            summary=recovery_metrics(cases)
+            summary['by_cause']={cause:recovery_metrics([row for row in cases if row['behavior']==cause])
+                                 for cause in RECOVERY_CAUSES}
+            outcomes[mode]=dict(summary=summary,cases=cases)
+        greedy=outcomes['deterministic']['summary']
+        sampled=outcomes['stochastic']['summary']
+        weakest=min(row['success_rate'] for row in greedy['by_cause'].values())
+        score=[greedy['success_rate']>=.90 and weakest>=.80,greedy['success_rate'],
+               weakest,greedy['clean'],sampled['success_rate'],greedy['forward_continuation'],-greedy['contact_frames']]
+        result=dict(decisions=number,checkpoint=policy.name,summary=greedy,
+                    cases=outcomes['deterministic']['cases'],sampled=outcomes['stochastic'])
+        if 'recovery_retention_margin' in config and progress['validation']:
+            initial=progress['validation'][0]
+            rank=recovery_refinement_rank(outcomes,{'deterministic':initial,'stochastic':initial['sampled']},
+                                          config['recovery_retention_margin'],config['recovery_wall_gain'])
+            result['refinement']=rank
+            score=rank['score']
+        progress['validation'].append(result)
+        first_refinement=bool('recovery_retention_margin' in config and number and
+                              progress['best'] and not progress['best']['decisions'])
+        if not progress['best'] or first_refinement or score>state['best_score']:
+            state['best_score']=score
+            progress['best']=dict(decisions=number,checkpoint=policy.name,score=score)
+        print(f'{number:,} decisions | deterministic {greedy["successes"]}/{len(fixed)} '
+              f'({greedy["clean"]} clean) | sampled {sampled["successes"]}/{len(fixed)}',flush=True)
+        save('validation complete')
+
+    interval=config['validate_every']
+    repeat=config['task']['action_repeat']
+    mix=[cause for cause,weight in config['training_mix'].items() for _ in range(weight//5)]
+    with ProcessPoolExecutor(max_workers=4) as pool:
+        if not progress['validation']:
+            validate(pool)
+        while True:
+            while learner.decisions<budget:
+                if not state['mix_queue']:
+                    state['mix_queue']=mix.copy()
+                    rng.shuffle(state['mix_queue'])
+                cause=state['mix_queue'].pop()
+                case=rng.choice(bank['training'][cause])
+                limit=min(budget-learner.decisions,interval-learner.decisions%interval)
+
+                def collect(row,obs):
+                    learner.collect(row,obs)
+                    if len(learner.buffer)==config['agent']['rollout']:
+                        optimize(not learner.updates or interval-learner.decisions%interval<=config['agent']['rollout'])
+
+                episode=recovery_episode(case,lambda obs:learner.choose(obs,stochastic=True),repeat,
+                                         collect=collect,limit=limit,stop_on_escape=True)
+                state['episodes']+=1
+                row=dict(episode['summary'],decisions=learner.decisions,episode_decisions=len(episode['decisions']))
+                progress['training'].append(row)
+                if learner.decisions%interval==0 or learner.decisions==budget:
+                    if learner.decisions==budget and learner.buffer:
+                        optimize(True)
+                    validate(pool)
+                elif state['episodes']%25==0:
+                    save('training')
+            if budget!=50000 or args.decisions is not None:
+                break
+            rows=progress['validation']
+            early,last=rows[-3],rows[-1]
+            gain=last['summary']['success_rate']-early['summary']['success_rate']
+            extend=(gain>=.05 and last['summary']['clean']>=early['summary']['clean']
+                    and last['sampled']['summary']['success_rate']>=early['sampled']['summary']['success_rate']
+                    and progress['best']['decisions']==budget and not state['best_score'][0])
+            progress['budget_review']=dict(extend=extend,gain=gain,from_decisions=early['decisions'])
+            if not extend:
+                break
+            budget=config['decisions']=100000
+            save('extension')
+    checkpoint(out/'final.pt',config,learner,state)
+    save('complete')
+    plot_recovery(progress,out/'learning.png')
+
+
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--algo',choices=['dqn','ppo'],default='dqn')
@@ -694,8 +880,13 @@ def main(argv=None):
     parser.add_argument('--resume',nargs='?',const='current')
     parser.add_argument('--start',help='policy file or model alias for a new training run')
     parser.add_argument('--learning-rate',type=float,help='Adam learning rate for a new PPO fine-tuning run')
+    parser.add_argument('--recovery-bank',type=Path,help='certified cases for the specialized recovery preset')
     parser.add_argument('--continue-curriculum',action='store_true',help='after the chosen PPO stage passes, continue through Stage 4')
     args=parser.parse_args(argv)
+    if args.output is not None:
+        args.output=resolve_path(args.output)
+    if args.resume and args.resume!='current':
+        args.resume=resolve_path(args.resume)
     if args.resume and args.start:
         parser.error('Choose a recovery checkpoint or a new starting policy.')
     if args.learning_rate is not None and (args.algo!='ppo' or args.resume or args.learning_rate<=0):
@@ -703,6 +894,11 @@ def main(argv=None):
     try:
         torch.set_num_threads(1)
         if args.algo=='ppo':
+            if args.preset in ('specialized-recovery','recovery-refinement'):
+                if args.stage!='4' or args.continue_curriculum:
+                    raise ValueError('specialized recovery is a standalone Stage 4 PPO experiment')
+                specialized_recovery(args)
+                return
             ppo_command(args)
             return
         if args.stage=='all' or args.continue_curriculum:

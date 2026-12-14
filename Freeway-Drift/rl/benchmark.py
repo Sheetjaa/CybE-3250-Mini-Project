@@ -1,4 +1,10 @@
 """Measure uncapped observation, rendering and simulation time without a window."""
+
+import sys
+from pathlib import Path
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import argparse
 import os
 import time
@@ -14,9 +20,9 @@ def main():
         parser.error('frames must be positive; minimum size is 320 x 240')
     os.environ.setdefault('SDL_VIDEODRIVER', 'dummy')
     import pygame
-    from game.bot import BasicBot
-    from game.renderer import Renderer
-    from game.simulation import World
+    from bot import BasicBot
+    from renderer import Renderer
+    from simulation import World
 
     pygame.font.init()
     try:

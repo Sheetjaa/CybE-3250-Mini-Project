@@ -7,7 +7,7 @@ from collections import deque
 import math
 import random
 from typing import Protocol
-from .simulation import Action, clamp
+from simulation import Action, clamp
 
 
 class Policy(Protocol):

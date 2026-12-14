@@ -11,7 +11,7 @@ from rl.evaluation import rollout
 from rl.scenarios import LEGACY_TEST_CITIES, NEW_TEST_CITIES, TRAIN_CITIES, VALID_CITIES, suite
 from rl.trainer import (CONFIG, PPO_CONFIG, agent_from_checkpoint, checkpoint, load_run_config,
                         GAMEPLAY_GATES, obstacle_improving, ppo_gameplay_score, ppo_promotion,
-                        ppo_score, read_checkpoint)
+                        ppo_score, read_checkpoint, recovery_refinement_rank)
 from rl.ppo import PPO, advantages
 
 
@@ -19,6 +19,25 @@ class AgentTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         torch.set_num_threads(1)
+
+    def test_wall_recovery_refinement_rejects_a_regression_in_either_mode(self):
+        from rl.behavior import RECOVERY_CAUSES
+
+        def outcome(wall, boundary):
+            by_cause={cause:dict(success_rate=1.) for cause in RECOVERY_CAUSES}
+            by_cause['building obstruction']['success_rate']=wall
+            by_cause['map boundary']['success_rate']=boundary
+            return dict(summary=dict(by_cause=by_cause,episodes=140,clean=45,forward_continuation=115,
+                                     contact_frames=280,additional_contacts=330,mean_escape_seconds=3.,
+                                     success_rate=sum(row['success_rate'] for row in by_cause.values())/6))
+
+        baseline={mode:outcome(.55,1.) for mode in ('deterministic','stochastic')}
+        candidate=dict(deterministic=outcome(.75,.95),stochastic=outcome(.75,1.))
+        self.assertTrue(recovery_refinement_rank(candidate,baseline,.05,.10)['eligible'])
+        candidate['stochastic']=outcome(.75,.90)
+        result=recovery_refinement_rank(candidate,baseline,.05,.10)
+        self.assertFalse(result['eligible'])
+        self.assertFalse(result['retention'])
 
     def test_focus_warm_transfer_preserves_base_policy_and_can_reintegrate(self):
         seed=load_run_config(PPO_CONFIG,1)
@@ -135,7 +154,7 @@ class AgentTests(unittest.TestCase):
         self.assertGreater(retained,perfect_but_regressed)
 
     def test_independent_gameplay_uses_disjoint_cities_and_full_horizons(self):
-        from evaluate import independent_manifest, wilson_interval
+        from rl.evaluate import independent_manifest, wilson_interval
         cfg=load_run_config(PPO_CONFIG,4)
         manifest=independent_manifest({'schema':Environment(cfg['task']).schema,'config':cfg},'digest',13247)
         cities=manifest['test_cities']

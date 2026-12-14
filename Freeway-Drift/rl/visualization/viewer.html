@@ -183,6 +183,18 @@ function text(selected,label){
  const signed=vx*Math.cos(heading)+vy*Math.sin(heading);
  const motion=signed < -5?'reverse':signed >= 5?'forward':Math.hypot(vx,vy)<5?'stationary':'lateral movement';
  const behavior=e.motion_analysis;
+ const detection=e.detected_obstructions?.findLast(event=>event.trigger<=i);
+ const recovery=e.summary.approach;
+ let cleanForward=0;
+ if(recovery)for(let j=i;j>0&&cleanForward<60;j--){
+   const [,,a,dx,dy,,contact]=e.frames[j];
+   if(contact||dx*Math.cos(a)+dy*Math.sin(a)<5)break;
+   cleanForward++;
+ }
+ const progress=recovery?'\nDistance from obstruction '+fixed(Math.hypot(e.frames[i][0]-e.frames[0][0],e.frames[i][1]-e.frames[0][1]),1)+' / 25 units'+
+    ' · clean forward streak '+fixed(cleanForward/60,2)+' / 1 s'+
+    ' · contact frames '+e.frames.slice(1,i+1).filter(f=>f[6]).length+
+    (detection?' · detector: '+detection.cause+' at '+fixed(detection.trigger/60,2)+'s':''):'';
  const motionDetail=behavior?'\nReverse maneuvers '+behavior.reverse.filter(r=>r.start<=i).length+' / '+behavior.reverse.length+
      '\nRecovery attempts '+behavior.stuck.filter(r=>r.trigger<=i).length+' / '+behavior.stuck.length+
      behavior.stuck.map(event=>'\n'+event.cause+' at '+fixed(event.trigger/60,2)+'s · '+
@@ -196,8 +208,8 @@ function text(selected,label){
  return label+' · frame '+i+' · '+(e.summary.outcome)+' · '+names[d.action]+' · '+(d.inference||(d.exploratory?'exploration':'greedy'))+
  '\nReward '+fixed(d.reward,4)+' · return '+fixed(d.cumulative,3)+(d.probabilities?' · critic value '+fixed(d.critic_value,4):' · ε '+fixed(d.epsilon,3))+
  '\nAlive '+fixed(d.survival)+'s · speed '+fixed(Math.hypot(e.frames[i][3],e.frames[i][4]),1)+' · stopped '+fixed(d.stationary)+'s · distance '+fixed(d.distance,1)+
- '\nSigned forward velocity '+fixed(signed,2)+' units/s · '+motion+motionDetail+
- (e.summary.approach?'\nPost-contact setup · '+e.summary.behavior+' · contact after '+fixed(e.summary.approach.frames/60,2)+'s of approach':'')+
+ '\nSigned forward velocity '+fixed(signed,2)+' units/s · '+motion+motionDetail+progress+
+ (recovery?'\n'+(e.summary.start_kind||'Post-contact')+' setup · '+e.summary.behavior+' · verified approach contact after '+fixed(recovery.frames/60,2)+'s':'')+
  (vehicles?'\n'+vehicles:'')+
  (risk?'\nClosing risk · slot '+risk.slot+' · '+fixed(risk.distance,1)+' units · estimated TTC '+fixed(risk.ttc)+'s at constant velocity':'')+
  (contacts?'\nTraffic contact audit\n'+contacts:'')+

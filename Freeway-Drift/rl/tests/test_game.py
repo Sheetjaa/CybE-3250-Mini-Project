@@ -11,11 +11,11 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from game.bot import BasicBot
-from game.cli import action_keys, arguments, manual_action, run
-from game.recorder import DrivingRecorder
-from game.simulation import label_scene
-from game.simulation import Action, DT, World
+from bot import BasicBot
+from game import action_keys, arguments, manual_action, run
+from recorder import DrivingRecorder
+from scene_labels import label_scene
+from simulation import Action, DT, World
 
 
 class SimulationTests(unittest.TestCase):
@@ -101,7 +101,7 @@ class SimulationTests(unittest.TestCase):
         self.assertEqual(hits[0],(1,'traffic_0',10.,None))
 
     def test_contact_does_not_end_native_gameplay(self):
-        from game.simulation import LIMIT
+        from simulation import LIMIT
         world=World(traffic=False)
         world.car.update(x=LIMIT+33,y=0,a=0)
         for _ in range(30):
@@ -130,7 +130,7 @@ class SimulationTests(unittest.TestCase):
         self.assertEqual([(r['start'],r['end']) for r in result['reverse']],[(4,6),(8,8)])
 
     def test_motion_analysis_distinguishes_acceleration_against_boundary_from_a_stop(self):
-        from game.simulation import LIMIT
+        from simulation import LIMIT
         from rl.behavior import analyze_motion
         frames=[[LIMIT+33,0,0,0,0,0,0,0] for _ in range(61)]
         common=dict(spawn=dict(seed=8224),frames=frames,summary=dict(outcome='timeout'))
@@ -140,6 +140,17 @@ class SimulationTests(unittest.TestCase):
         self.assertEqual(stopped['totals']['low_acceleration_stops'],1)
         self.assertEqual(blocked['stuck'][0]['cause'],'map boundary')
         self.assertFalse(blocked['stuck'][0]['forward_resumed'])
+
+    def test_motion_detector_flags_persistent_contact_during_coasting(self):
+        from simulation import LIMIT
+        from rl.behavior import analyze_motion
+        frames=[[LIMIT+32,0,0,0,0,0,int(i in range(4,24)),0] for i in range(61)]
+        episode=dict(spawn=dict(seed=8224),frames=frames,summary=dict(outcome='recovery diagnostic'),
+                     decisions=[dict(frame=0,end=60,action=4)])
+        self.assertEqual(analyze_motion(episode,detector='strict')['totals']['stuck_events'],0)
+        new=analyze_motion(episode)['stuck'][0]
+        self.assertEqual(new['cause'],'map boundary')
+        self.assertEqual(new['trigger'],30)
 
     def test_manual_aliases_and_validation(self):
         self.assertEqual(manual_action({'w', 'up', 'left', 'right'}), Action(accelerate=True))
@@ -253,8 +264,8 @@ class CityGenerationTests(unittest.TestCase):
         self.assertEqual(world.observe(), World(1234).observe())
 
     def test_connected_streets_clear_buildings_and_fixed_bounds(self):
-        from game.city import on_city_road
-        from game.simulation import LIMIT
+        from city import on_city_road
+        from simulation import LIMIT
         for seed in (0, 1, 42, 8224, 4294967295):
             with self.subTest(seed=seed):
                 world = World(seed)
@@ -292,7 +303,7 @@ class BackgroundTests(unittest.TestCase):
         import pygame
         args = arguments(['--headless', '--render', '--record', '--steps', '1',
                           '--width', '320', '--height', '240'])
-        with patch('game.cli.DrivingRecorder') as recorder, patch('pygame.quit', wraps=pygame.quit) as quit_pygame:
+        with patch('game.DrivingRecorder') as recorder, patch('pygame.quit', wraps=pygame.quit) as quit_pygame:
             recorder.return_value.close.side_effect = OSError('disk full')
             with redirect_stdout(io.StringIO()), self.assertRaisesRegex(OSError, 'disk full'):
                 run(args)
@@ -316,7 +327,7 @@ class BackgroundTests(unittest.TestCase):
             events = [[], [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_n)],
                       [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_F9)],
                       [pygame.event.Event(pygame.QUIT)]]
-            with patch('pygame.event.get', side_effect=events), patch('game.cli.secrets.randbits', return_value=5678), redirect_stdout(io.StringIO()):
+            with patch('pygame.event.get', side_effect=events), patch('game.secrets.randbits', return_value=5678), redirect_stdout(io.StringIO()):
                 run(args)
             sessions = sorted((json.loads(p.read_text()) for p in Path(tmp).glob('*/session.json')),
                               key=lambda meta: meta['initial_state']['settings']['seed'])
@@ -370,7 +381,7 @@ class BackgroundTests(unittest.TestCase):
                 highlighted.append([key for key, x in zip(('w', 'a', 's', 'd', 'space'), (16, 51, 86, 121, 156))
                                     if screen.get_at((x+5, 205)) == pygame.Color('#60e9b0')])
 
-            with patch('game.cli.load_policy') as load, patch('pygame.event.get', side_effect=events), \
+            with patch('game.load_policy') as load, patch('pygame.event.get', side_effect=events), \
                     patch('pygame.display.flip', side_effect=read_keycaps), redirect_stdout(io.StringIO()):
                 load.return_value.act.side_effect = actions
                 run(args)
@@ -392,7 +403,7 @@ class BackgroundTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             args = arguments(['--headless', '--render', '--bot', '--record', '--steps', '25',
                               '--recordings', tmp, '--width', '320', '--height', '240'])
-            with patch('game.cli.load_policy') as load, redirect_stdout(io.StringIO()):
+            with patch('game.load_policy') as load, redirect_stdout(io.StringIO()):
                 load.return_value.act.side_effect = [
                     Action(steering=1) if step % 12 else Action(accelerate=True) for step in range(25)
                 ]
@@ -431,7 +442,7 @@ class BackgroundTests(unittest.TestCase):
 class RendererTests(unittest.TestCase):
     def test_obscuring_building_blends_with_car_and_clear_building_stays_opaque(self):
         import pygame
-        from game.renderer import Renderer
+        from renderer import Renderer
         pygame.font.init()
         try:
             world = World(traffic=False)
@@ -473,7 +484,7 @@ class RendererTests(unittest.TestCase):
 
     def test_ground_cache_scrolls_and_rebuilds_after_teleport(self):
         import pygame
-        from game.renderer import Renderer
+        from renderer import Renderer
         pygame.font.init()
         try:
             renderer = Renderer((320, 240))
@@ -568,7 +579,7 @@ class RecordingTests(unittest.TestCase):
     def test_images_match_saved_world_without_hud(self):
         os.environ.setdefault('SDL_VIDEODRIVER', 'dummy')
         import pygame
-        from game.renderer import Renderer
+        from renderer import Renderer
         pygame.font.init()
         try:
             with tempfile.TemporaryDirectory() as tmp:

@@ -3,7 +3,7 @@ import random
 import unittest
 from unittest.mock import patch
 
-from game.simulation import World
+from simulation import World
 from rl.environment import (ACTIONS, FOCUS_SCHEMA, ConflictResolution, Environment, ParkedCar, ParkedWorld,
                             PassDetector, Spawn, active_vehicles, nearest_parked, vehicle_slots)
 from rl.evaluation import classify_avoidance, late_revisit_fraction, parked_contact_time, rollout

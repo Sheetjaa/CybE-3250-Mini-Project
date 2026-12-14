@@ -5,26 +5,22 @@ from bisect import bisect_right
 import gzip
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
-import os
 from pathlib import Path
 import re
 import sys
 from urllib.parse import parse_qs, urlsplit
 
-ROOT=Path(__file__).resolve().parents[1]
 if not __package__:
-    sys.path.insert(0,str(ROOT))
+    sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
 
+from rl import ROOT, archive_root, resolve_path
 from rl.environment import geometry
 
 
 def roots(custom=None):
     if custom:
-        return [Path(custom)]
-    index=ROOT/'experiments/archive.json'
-    location=os.getenv('FREEWAY_ARCHIVE')
-    archive=Path(location).expanduser() if location else ROOT/json.loads(index.read_text())['snapshot']
-    return [ROOT/'experiments',archive/'curriculum_runs',ROOT/'experiments/gallery']
+        return [resolve_path(custom)]
+    return [ROOT/'experiments',archive_root()/'curriculum_runs',ROOT/'experiments/gallery']
 
 
 def handler(run_roots):
@@ -121,13 +117,13 @@ def main():
 def play(episode_path, speed=1.):
     from math import cos, hypot, radians, sin
     import pygame
-    from game.renderer import Renderer
-    from game.simulation import World
+    from renderer import Renderer
+    from simulation import World
     from rl.environment import ANGLES, ParkedCar, ParkedWorld
 
     if not .1<=speed<=8.:
         raise ValueError('speed must be between .1 and 8')
-    with gzip.open(episode_path,'rt') as stream:
+    with gzip.open(resolve_path(episode_path),'rt') as stream:
         data=json.load(stream)
     frames=data['frames']
     decisions=data['decisions']

@@ -1,5 +1,11 @@
 """Evaluate a saved policy on fixed scenarios and optionally record its gameplay."""
 
+import sys
+from pathlib import Path
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import argparse
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from contextlib import contextmanager
@@ -7,16 +13,16 @@ from dataclasses import asdict
 from hashlib import sha256
 import json
 from math import sqrt
-from pathlib import Path
 import random
 import re
 import secrets
 
 import torch
 
+from rl import resolve_path
 from rl.environment import Environment, FOCUS_SCHEMA, observation_schema
 from rl.evaluation import audit_moving_collision
-from rl.behavior import RECOVERY_CAUSES, analyze_motion, recovery_case, recovery_episode
+from rl.behavior import RECOVERY_CAUSES, analyze_motion, certified_cases, recovery_episode
 from rl.scenarios import (Approach, LEGACY_TEST_CITIES, NEW_TEST_CITIES, TRAIN_CITIES, VALID_CITIES,
                           from_dict, suites, survival_scenario, validation_suite)
 from rl.trainer import (CONFIG, PPO_CONFIG, PPO_FORMAT, agent_from_checkpoint, load_run_config,
@@ -35,6 +41,9 @@ def main():
     parser.add_argument('--benchmark-seed',type=int,help='scenario seed for a new independent benchmark')
     parser.add_argument('--exclude-manifest',type=Path,action='append',default=[],help='exclude cities from an earlier evaluation manifest')
     parser.add_argument('--action-seed',type=int,default=91_397,help='first scenario action-sampling seed')
+    parser.add_argument('--recovery-count',type=int,default=10,help='recovery cases per obstruction type')
+    parser.add_argument('--building-face-count',type=int,help='override the recovery case count for building faces')
+    parser.add_argument('--near-obstruction-fraction',type=float,default=0.,help='share of recovery starts just before contact')
     parser.add_argument('--audit',action='append',metavar='NAME',
                         help='replay all moving collisions for a completed gameplay validation policy')
     parser.add_argument('--jobs',type=int,default=1,help='parallel gameplay evaluation jobs')
@@ -42,6 +51,9 @@ def main():
     parser.add_argument('--tasks',nargs='+',choices=('clear','focused','parked','moving','full'),
                         default=('clear','focused','parked','moving','full'))
     args=parser.parse_args()
+    if args.output is not None:
+        args.output=resolve_path(args.output)
+    args.exclude_manifest=[resolve_path(path) for path in args.exclude_manifest]
     try:
         torch.set_num_threads(1)
         if args.suite=='matched-gameplay':
@@ -229,7 +241,9 @@ def matched_gameplay(args):
     manifest_path=args.output/'configuration.json'
     if manifest_path.exists():
         manifest=json.loads(manifest_path.read_text())
-        if (manifest.get('purpose')!='matched-gameplay' or manifest['models']!=models
+        known={name:entry['sha256'] for name,entry in manifest['models'].items()}
+        requested={name:entry['sha256'] for name,entry in models.items()}
+        if (manifest.get('purpose')!='matched-gameplay' or known!=requested
                 or manifest['action_seed']!=args.action_seed or args.benchmark_seed not in (None,manifest['benchmark_seed'])):
             raise ValueError('matched benchmark belongs to different frozen checkpoints or seeds')
     else:
@@ -269,22 +283,6 @@ def matched_gameplay(args):
             print(f'{model} {name} {mode}: {result["survived"]}/{result["scenarios"]} survived',flush=True)
 
 
-def recovery_cases(cause, seed, excluded):
-    rng=random.Random(seed)
-    cases=[]
-    for _ in range(300):
-        city=rng.getrandbits(32)
-        if city in excluded:
-            continue
-        excluded.add(city)
-        case=recovery_case(city,cause,rng)
-        if case:
-            cases.append(case)
-            if len(cases)==10:
-                return cases
-    raise RuntimeError(f'could not certify ten recoverable cases for {cause}')
-
-
 def evaluate_recovery_group(path, out, name, mode, cases, action_seed):
     torch.set_num_threads(1)
     data=read_checkpoint(path)
@@ -295,9 +293,12 @@ def evaluate_recovery_group(path, out, name, mode, cases, action_seed):
         rng=torch.Generator().manual_seed(action_seed+i)
         policy=lambda obs:agent.choose(obs,stochastic=mode=='stochastic',rng=rng)
         episode=recovery_episode(case,policy,repeat=cfg['task']['action_repeat'])
+        detection=analyze_motion(episode)
+        episode['detected_obstructions']=detection['stuck']
         key=f'{name}-{mode}-{i:03}'
         row=episode['summary']
-        row.update(recording=key,case_index=i,city=case['seed'])
+        row.update(recording=key,case_index=i,city=case['seed'],
+                   detection_delay=detection['stuck'][0]['trigger']/60 if detection['stuck'] else None)
         write_episode(out/'episodes'/f'{key}.json.gz',episode)
         rows.append(row)
     return rows
@@ -306,6 +307,8 @@ def evaluate_recovery_group(path, out, name, mode, cases, action_seed):
 def recovery_benchmark(args):
     if not args.output or not args.compare or args.jobs<1:
         raise ValueError('recovery diagnostics need --compare NAME=CHECKPOINT, --output, and at least one job')
+    if args.recovery_count<1 or (args.building_face_count is not None and args.building_face_count<1) or not 0<=args.near_obstruction_fraction<=1:
+        raise ValueError('recovery needs a positive case count and near-obstruction fraction in [0, 1]')
     paths={name:model_path(path).resolve() for name,path in comparison_models(args.compare).items()}
     checkpoints={name:read_checkpoint(path) for name,path in paths.items()}
     if any(row['format']!=PPO_FORMAT or row['schema']['version']!='survival-traffic-v1' for row in checkpoints.values()):
@@ -326,7 +329,9 @@ def recovery_benchmark(args):
         used=excluded_cities(args.exclude_manifest).union(TRAIN_CITIES,VALID_CITIES,LEGACY_TEST_CITIES,NEW_TEST_CITIES,
                          *(row['config'].get('train_cities',()) for row in checkpoints.values()))
         with ProcessPoolExecutor(max_workers=min(args.jobs,len(RECOVERY_CAUSES))) as pool:
-            batches=[pool.submit(recovery_cases,cause,rng.getrandbits(64),used) for cause in RECOVERY_CAUSES]
+            batches=[pool.submit(certified_cases,cause,rng.getrandbits(64),used,
+                                 args.building_face_count if cause=='building obstruction' and args.building_face_count is not None
+                                 else args.recovery_count,near_fraction=args.near_obstruction_fraction) for cause in RECOVERY_CAUSES]
             cases=[case for batch in batches for case in batch.result()]
         cities=[case['seed'] for case in cases]
         if len(set(cities))!=len(cities):
@@ -413,7 +418,7 @@ def gameplay_results_lock(path):
 def gameplay_validation(args):
     if not args.output or not args.compare or args.jobs<1:
         raise ValueError('gameplay validation needs --compare NAME=CHECKPOINT, --output, and at least one job')
-    paths=comparison_models(args.compare)
+    paths={name:model_path(path) for name,path in comparison_models(args.compare).items()}
     models={name:dict(path=str(Path(path)),sha256=sha256(Path(path).read_bytes()).hexdigest())
             for name,path in paths.items()}
     args.output.mkdir(parents=True,exist_ok=True)
@@ -496,7 +501,7 @@ def audit_gameplay_validation(args):
     work=[]
     for name in args.audit:
         model=manifest['models'][name]
-        path=Path(model['path'])
+        path=resolve_path(model['path'])
         if sha256(path.read_bytes()).hexdigest()!=model['sha256']:
             raise ValueError(f'checkpoint changed since gameplay validation: {name}')
         for mode,result in validated[name].items():

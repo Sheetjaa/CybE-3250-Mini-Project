@@ -1,5 +1,5 @@
 """Seeded city planning in world units; no rendering dependencies."""
-from .simulation import CELL, ROAD
+from simulation import CELL, ROAD
 
 
 def generate_city(world):
