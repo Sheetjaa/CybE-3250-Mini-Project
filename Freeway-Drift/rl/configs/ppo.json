@@ -1,0 +1,59 @@
+{
+  "seed": 8224,
+  "confirmation_seed": 9199,
+  "decisions": 100000,
+  "maximum_decisions": 300000,
+  "extension": 100000,
+  "validate_every": 20000,
+  "validation_episodes": 18,
+  "retention_episodes": 10,
+  "record_training": 300,
+  "retry_movement_revisit_frames": 2700,
+  "retry_near_obstacle_offset": [25, 34],
+  "agent": {
+    "lr": 0.0003, "gamma": 0.99, "gae_lambda": 0.95, "clip": 0.2,
+    "entropy_coef": 0.01, "value_coef": 0.5,
+    "rollout": 2048, "minibatch": 64, "epochs": 10,
+    "max_grad_norm": 0.5, "normalize_advantage": true
+  },
+  "promotion": {
+    "survival": 0.90, "moving": 0.75, "latter_moving": 0.70, "consistent_moving": 0.80,
+    "stop_p90_seconds": 10.0, "parking_max": 0.10, "local_max": 0.10, "offroad_max": 0.15,
+    "reverse_max": 0.15, "distance_min": 600, "coverage_min": 25, "interior_min": 0.30,
+    "with_encounter_min": 0.40, "avoidance_min": 0.65, "vehicle_collision_max": 0.10
+  },
+  "task_defaults": {"schema": "survival-traffic-v1", "action_repeat": 6, "horizon": 3600, "reward": "active"},
+  "presets": {
+    "sustained-revisit": {"stage": 1, "task": {"movement_revisit_frames": 2700}},
+    "obstacle-practice": {"stage": 2, "task": {"obstacle_curriculum": true}},
+    "obstacle-practice-zero": {"stage": 2, "task": {"obstacle_curriculum": true, "zero_vehicle_transfer": true}},
+    "obstacle-practice-less-penalty": {"stage": 2, "task": {"obstacle_curriculum": true, "collision_penalty": -2, "validation_collision_penalty": -8}},
+    "moving-pilot": {"stage": 3, "task": {"transfer_from_stage": 1, "traffic_limit": 10, "avoidance_extension": true}},
+    "mixed-gameplay": {"stage": 4, "run": {"validate_every": 10000, "maximum_decisions": 100000},
+      "task": {"training_mix": {"full": 60, "moving": 25, "clear": 10, "parked": 5}}},
+    "gameplay-optimization": {"stage": 4, "run": {"maximum_decisions": 100000},
+      "task": {"gameplay_tuning": true}},
+    "gameplay-refinement": {"stage": 4, "run": {"validate_every": 10000},
+      "task": {"gameplay_tuning": true, "horizon": 7200}},
+    "specialized-recovery": {"stage": 4,
+      "run": {"decisions": 50000, "maximum_decisions": 100000, "validate_every": 10000},
+      "task": {"specialized_recovery": true, "horizon": 720}},
+    "recovery-refinement": {"stage": 4,
+      "run": {"decisions": 30000, "maximum_decisions": 30000, "validate_every": 5000,
+        "recovery_retention_margin": 0.05, "recovery_wall_gain": 0.10,
+        "training_mix": {"building obstruction": 40, "building corner": 20, "map boundary": 15,
+          "stationary vehicle": 10, "moving vehicle": 10, "multiple surrounding obstacles": 5}},
+      "task": {"specialized_recovery": true, "horizon": 720}},
+    "conflict-focus": {"stage": 2, "task": {"schema": "survival-traffic-focus-v1", "reward": "conflict", "horizon": 540,
+      "focus_cases": 24, "focus_gates": {"success": 0.80, "collision_max": 0.10, "side_success": 0.75}}}
+  },
+  "stages": {
+    "1": {"name": "traffic-free survival", "mode": "clear"},
+    "2": {"name": "stationary obstacle avoidance", "mode": "parked", "parked_density": 12,
+          "practice_densities": [1, 3, 6, 12], "practice_clear_fraction": 0.25, "diagnostic_episodes": 18,
+          "practice_gates": {"survival": 0.80, "with_encounter": 0.50, "avoidance": 0.65,
+                             "pass_or_detour": 0.40, "parking_max": 0.15, "local_max": 0.15}},
+    "3": {"name": "moving traffic avoidance", "mode": "moving", "traffic_limit": 10},
+    "4": {"name": "full gameplay survival", "mode": "full", "default_start_fraction": 0.5}
+  }
+}

@@ -2,6 +2,8 @@
 from dataclasses import asdict, dataclass
 import math
 
+from scene_labels import corners, label_scene
+
 CELL, ROAD, LIMIT = 310, 88, 1550
 DT = 1 / 60
 MODELS = [
@@ -63,6 +65,7 @@ class World:
         self.particles, self.skids = [], []
         self.effect_id = 0
         self.collisions = 0
+        self.traffic_contact = None
         self.generate()
         self.reset()
 
@@ -197,12 +200,14 @@ class World:
             c, s = math.cos(v['a']), math.sin(v['a'])
             dx, dy = self.car['x']-v['x'], self.car['y']-v['y']
             blocked = 0 < dx*c+dy*s < 85 and abs(-dx*s+dy*c) < 24
+            blocker = None
             for other, ov in zip(self.traffic, poses):
                 if other is t:
                     continue
                 ox, oy = ov['x']-v['x'], ov['y']-v['y']
                 if 0 < ox*c+oy*s < 48 and abs(-ox*s+oy*c) < 20:
                     blocked = True
+                    blocker = other['id']
                     break
             t['blocked'] = blocked
             t['pos'] += t['dir']*t['speed']*(not blocked)*dt
@@ -210,6 +215,8 @@ class World:
                 t['pos'] = -math.copysign(LIMIT+30, t['pos'])
             dist = math.hypot(dx, dy)
             if .01 < dist < 25:
+                if self.traffic_contact is not None:
+                    self.traffic_contact(self.frame+1,t['id'],dist,blocker)
                 nx, ny = self.car['x']+dx/dist*(25-dist), self.car['y']+dy/dist*(25-dist)
                 if not self.collision(nx, ny):
                     self.car['x'], self.car['y'] = nx, ny
@@ -245,7 +252,6 @@ class World:
 
     def observe(self):
         from city import city_snapshot
-        from scene_labels import label_scene
         p = dict(self.car, model=self.model['name'], length=self.model['length'], width=self.model['width'])
         p.update(relative_position=dict(x=0.0, y=0.0),
                  relative_center=dict(forward=0.0, right=0.0), relative_heading=0.0)

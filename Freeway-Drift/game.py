@@ -45,6 +45,8 @@ def arguments(argv=None):
     p.add_argument('--device', choices=('auto', 'cpu', 'cuda'), default='auto', help='EfficientNet inference device')
     p.add_argument('--threshold', type=float, help='override the checkpoint action probability threshold')
     p.add_argument('--threads', type=int, default=4, help='PyTorch CPU inference threads')
+    p.add_argument('--ppo-model',nargs='?',const='best-gameplay',help='drive with PPO (default checkpoint when enabled: best-gameplay)')
+    p.add_argument('--stochastic',action='store_true',help='sample actions from the PPO policy during play')
     p.add_argument('--headless', action='store_true', help='run without a display or real-time throttling')
     p.add_argument('--background', action='store_true',
                    help='run the bot without a window at real-time speed until interrupted')
@@ -52,7 +54,7 @@ def arguments(argv=None):
                    help='headless frame limit; 0 = unlimited (default: 3600, or 0 with --background)')
     p.add_argument('--render', action='store_true', help='render PNGs even in headless mode')
     p.add_argument('--record', action='store_true', help='start recording immediately')
-    p.add_argument('--recordings', type=Path, default=Path(__file__).parent/'recordings')
+    p.add_argument('--recordings', type=Path, default=Path(__file__).resolve().parent/'recordings')
     p.add_argument('--exclude-objects', default='',
                    help='comma-separated object types to omit from recorded world objects, e.g. tree,lamp,bench')
     p.add_argument('--image-interval', type=float, default=.2, help='seconds between PNGs; 0 = every frame')
@@ -78,6 +80,11 @@ def arguments(argv=None):
         args.seed = secrets.randbits(32)
     if args.background:
         args.bot = args.headless = True
+    if args.ppo_model:
+        if args.efficientnet:
+            p.error('--ppo-model cannot be combined with --efficientnet or --checkpoint')
+        args.bot = True
+        args.policy = f'ppo:{args.ppo_model}'
     if args.steps is None:
         args.steps = 0 if args.background else 3600
     if args.steps < 0 or args.width < 320 or args.height < 240:
@@ -96,6 +103,9 @@ def run(args):
     if args.efficientnet:
         from efficientnet_bot import EfficientNetBot
         policy = EfficientNetBot(args.checkpoint, args.device, args.threshold, args.threads)
+    elif args.ppo_model:
+        from rl.ppo import GamePolicy
+        policy = GamePolicy(args.ppo_model, args.stochastic, args.seed)
     else:
         policy = load_policy(args.policy)
     model_policy = policy if args.efficientnet else None
@@ -307,7 +317,7 @@ def run(args):
           f'car: ({p["x"]:.1f}, {p["y"]:.1f}); collision contacts: {world.collisions}')
 
 
-if __name__ == '__main__':
+def main():
     import signal
 
     def stop_background(signum, frame):
@@ -318,3 +328,7 @@ if __name__ == '__main__':
         run(arguments())
     except KeyboardInterrupt:
         sys.exit(130)
+
+
+if __name__ == "__main__":
+    main()

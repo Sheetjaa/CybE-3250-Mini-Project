@@ -1,0 +1,64 @@
+{
+  "renewable": {
+    "archived": "survival/reference/survival-60s-renewable-best-020000.pt",
+    "sha256": "ec78789364331071999e10bcf212966268353e0a2214b4e8d11d6ad7a1aae87f",
+    "file": "renewable.pt"
+  },
+  "renewable-resume": {
+    "archived": "curriculum_runs/survival-60s-renewable/best-020000.resume.pt",
+    "sha256": "519508a9b5f3a7972679672a5b512ccd43ac876c0b82fa32ef2984f8f7f904af",
+    "file": "renewable.resume.pt"
+  },
+  "survival-v1": {
+    "archived": "survival/reference/survival-v1-best-030000.pt",
+    "sha256": "7f4f120873beafa73c290c6ba24b2cfcb1b130ee72313de1d044fb8e247b9d5d",
+    "file": "survival-v1.pt"
+  },
+  "survival-v1-resume": {
+    "archived": "curriculum_runs/survival-v1/best-030000.resume.pt",
+    "sha256": "0ed22854464f30144c5c12fbc5602dd6c07d9beb20a34d064147aef991ecae22",
+    "file": "survival-v1.resume.pt"
+  },
+  "stage2-road-keeping": {
+    "archived": "curriculum_runs/stage2-warm/best-0280.pt",
+    "sha256": "a16d8c37f6add512f5d248c68a4aaf933ec60777c56969cb455f52251c352012",
+    "file": "stage2-road-keeping.pt"
+  },
+  "stage2-road-keeping-resume": {
+    "archived": "curriculum_runs/stage2-warm/best-0280.resume.pt",
+    "sha256": "72ab0863b03e3cbafc31029e099aec3cda9fb2e78b5a172254aee518d1831a54"
+  },
+  "stage2-random-control": {
+    "archived": "curriculum_runs/stage2-random/best-0160.pt",
+    "sha256": "e7861927ccbf335472e1c178d7b06552bbfebd8e38a685056ec9eeb4b4676aba"
+  },
+  "active-detour": {
+    "archived": "curriculum_runs/survival-stage4-active/selected.pt",
+    "sha256": "8218c7f80b6a5c54be8cb64276b0d7ddf4ea05992284b96d863cc07d4f9d5e8e",
+    "file": "active-detour.pt"
+  },
+  "progressive-pass": {
+    "archived": "curriculum_runs/survival-stage4-progressive-seed9199/decision-002500.pt",
+    "sha256": "9fa611bd867b6569fe5f35aa8625a91aa228c600161c6fa2164399610d14168f",
+    "file": "progressive-pass.pt"
+  },
+  "progressive-burst": {
+    "archived": "curriculum_runs/survival-stage4-progressive-burst/final.pt",
+    "sha256": "b579272a13b253528064ff87371f0f8b3b708b3144861bb9547952d65929296c"
+  },
+  "focused-reference": {
+    "archived": "curriculum_runs/survival-stage4-focused-a-9199/decision-010000.pt",
+    "sha256": "cb2d0d49a3fa8a3769779ca7aedbfe76eb52158e385f064b5efba56bac8b2ec3",
+    "file": "focused-reference.pt"
+  },
+  "focused-pass": {
+    "archived": "curriculum_runs/survival-stage4-focused-b-8224/decision-002500.pt",
+    "sha256": "7657e2f9227d4a6fc8008da64b6de7957d801674632158f453609ece57fcb553",
+    "file": "focused-pass.pt"
+  },
+  "focused-bonus": {
+    "archived": "curriculum_runs/survival-stage4-focused-c-8224/decision-002500.pt",
+    "sha256": "0a3579ac924e1dcb334bdf8e230e94b2465cb40c53a912dc9bc6e2de8f505ff2",
+    "file": "focused-bonus.pt"
+  }
+}

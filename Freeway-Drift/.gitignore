@@ -1,0 +1,10 @@
+recordings/
+rl/experiments/*/
+!rl/experiments/gallery/
+rl/models/**/*.pt
+!rl/models/ppo/final-gameplay.pt
+!rl/models/ppo/best-gameplay.pt
+!rl/models/ppo/best-curriculum.pt
+!rl/models/ppo/refined-gameplay.pt
+!rl/models/ppo/recovery.pt
+!rl/models/ppo/recovery-refined.pt
