@@ -1,0 +1,240 @@
+{
+  "seed": 8224,
+  "budget": 30000,
+  "source": "/home/shrey17/Desktop/cpre-3250-lab/3250_labs/MasterFile/Project/CybE-3250-Mini-Project/Freeway-Drift/survival/reference/survival-v1-best-030000.pt",
+  "variant": "renewable",
+  "source_sha256": "7f4f120873beafa73c290c6ba24b2cfcb1b130ee72313de1d044fb8e247b9d5d",
+  "observation": {
+    "version": "survival-rays-v1",
+    "dtype": "float32",
+    "names": [
+      "velocity_forward",
+      "velocity_right",
+      "steering",
+      "road_exit_000deg",
+      "road_exit_030deg",
+      "road_exit_060deg",
+      "road_exit_090deg",
+      "road_exit_120deg",
+      "road_exit_150deg",
+      "road_exit_180deg",
+      "road_exit_210deg",
+      "road_exit_240deg",
+      "road_exit_270deg",
+      "road_exit_300deg",
+      "road_exit_330deg",
+      "obstacle_000deg",
+      "obstacle_030deg",
+      "obstacle_060deg",
+      "obstacle_090deg",
+      "obstacle_120deg",
+      "obstacle_150deg",
+      "obstacle_180deg",
+      "obstacle_210deg",
+      "obstacle_240deg",
+      "obstacle_270deg",
+      "obstacle_300deg",
+      "obstacle_330deg",
+      "vehicle_0_presence",
+      "vehicle_0_forward",
+      "vehicle_0_right",
+      "vehicle_0_velocity_forward",
+      "vehicle_0_velocity_right",
+      "vehicle_1_presence",
+      "vehicle_1_forward",
+      "vehicle_1_right",
+      "vehicle_1_velocity_forward",
+      "vehicle_1_velocity_right"
+    ],
+    "scales": [
+      120.0,
+      60.0,
+      1.0,
+      144,
+      144,
+      144,
+      144,
+      144,
+      144,
+      144,
+      144,
+      144,
+      144,
+      144,
+      144,
+      144,
+      144,
+      144,
+      144,
+      144,
+      144,
+      144,
+      144,
+      144,
+      144,
+      144,
+      144,
+      1.0,
+      144.0,
+      72.0,
+      120.0,
+      60.0,
+      1.0,
+      144.0,
+      72.0,
+      120.0,
+      60.0
+    ],
+    "angles": [
+      0,
+      30,
+      60,
+      90,
+      120,
+      150,
+      180,
+      210,
+      240,
+      270,
+      300,
+      330
+    ],
+    "ray_step": 3,
+    "ray_range": 144,
+    "obstacle": "Raster of buildings inflated by 12 world units plus map bounds",
+    "road": "Positive distance to first off-road sample; negative distance to first paved sample when off-road",
+    "vehicle_slots": "Reserved and zero-filled while traffic is disabled"
+  },
+  "actions": [
+    {
+      "accelerate": true,
+      "brake_reverse": false,
+      "steering": -1.0,
+      "handbrake": false
+    },
+    {
+      "accelerate": true,
+      "brake_reverse": false,
+      "steering": 0.0,
+      "handbrake": false
+    },
+    {
+      "accelerate": true,
+      "brake_reverse": false,
+      "steering": 1.0,
+      "handbrake": false
+    },
+    {
+      "accelerate": false,
+      "brake_reverse": false,
+      "steering": -1.0,
+      "handbrake": false
+    },
+    {
+      "accelerate": false,
+      "brake_reverse": false,
+      "steering": 0.0,
+      "handbrake": false
+    },
+    {
+      "accelerate": false,
+      "brake_reverse": false,
+      "steering": 1.0,
+      "handbrake": false
+    },
+    {
+      "accelerate": false,
+      "brake_reverse": true,
+      "steering": -1.0,
+      "handbrake": false
+    },
+    {
+      "accelerate": false,
+      "brake_reverse": true,
+      "steering": 0.0,
+      "handbrake": false
+    },
+    {
+      "accelerate": false,
+      "brake_reverse": true,
+      "steering": 1.0,
+      "handbrake": false
+    }
+  ],
+  "network": [
+    37,
+    64,
+    64,
+    9
+  ],
+  "activation": "ReLU",
+  "optimizer": "Adam",
+  "adam_betas": [
+    0.9,
+    0.999
+  ],
+  "adam_eps": 1e-08,
+  "weight_decay": 0.0,
+  "lr": 0.00025,
+  "gamma": 0.99,
+  "loss": "Smooth L1 beta=1",
+  "batch": 64,
+  "replay_capacity": 50000,
+  "warmup": 512,
+  "train_every": 4,
+  "target_every": 250,
+  "gradient_clip": 10.0,
+  "repeat": 6,
+  "physics_hz": 60,
+  "horizon": 3600,
+  "epsilon": [
+    0.25,
+    0.05,
+    20000
+  ],
+  "traffic": false,
+  "train_cities": [
+    8224,
+    8291,
+    8411,
+    8423,
+    8461,
+    8477,
+    8491
+  ],
+  "validation_cities": [
+    8407,
+    8501,
+    8537
+  ],
+  "test_cities": [
+    8513,
+    8719,
+    8831,
+    8877,
+    8933,
+    9017
+  ],
+  "reward": {
+    "alive": 0.002,
+    "collision": -8.0,
+    "novel": 0.025,
+    "cell_budget": null,
+    "cell_size": 20,
+    "window_frames": 60,
+    "occupancy_cooldown_frames": 1200,
+    "cells_per_window": 2
+  },
+  "promotion": {
+    "survival_rate": 0.9,
+    "median_moving": 0.75,
+    "median_latter_moving": 0.7,
+    "share_latter_moving_at_least_half": 0.8,
+    "p90_stationary_max": 10.0,
+    "parking_rate_max": 0.1,
+    "late_creep_rate_max": 0.1
+  },
+  "teacher": false,
+  "auxiliary_loss": false,
+  "initialization": "all v1 weights; fresh Adam, FIFO, exploration, scenario RNG and counters"
+}

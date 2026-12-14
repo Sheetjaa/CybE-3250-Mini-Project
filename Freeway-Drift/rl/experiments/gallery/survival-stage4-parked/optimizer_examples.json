@@ -1,0 +1,2585 @@
+{
+  "begin": {
+    "collected": {
+      "frame": 738,
+      "end": 744,
+      "observation": [
+        48.890729893308425,
+        -5.189815525263215,
+        0.315597637918872,
+        -144,
+        -144,
+        -144,
+        -144,
+        -144,
+        -144,
+        -144,
+        -144,
+        -96,
+        -75,
+        -81,
+        -123,
+        144,
+        144,
+        144,
+        144,
+        144,
+        144,
+        144,
+        144,
+        144,
+        144,
+        144,
+        144,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "action": 2,
+      "q_values": [
+        1.4838932752609253,
+        1.4960302114486694,
+        1.507218360900879,
+        1.492967963218689,
+        1.4562004804611206,
+        1.4851312637329102,
+        1.458058476448059,
+        1.4825284481048584,
+        1.4752464294433594
+      ],
+      "epsilon": 0.24489,
+      "exploratory": false,
+      "reward": 0.012,
+      "components": {
+        "alive": 0.012,
+        "novelty": 0.0,
+        "collision": 0.0
+      },
+      "cumulative": 1.863000000000001,
+      "survival": 12.4,
+      "stationary": 0.0,
+      "distance": 779.5063976274095,
+      "terminated": false,
+      "truncated": false,
+      "next_observation": [
+        52.95318631216643,
+        -7.119361708845569,
+        0.7314579545102347,
+        -144,
+        -144,
+        -144,
+        -144,
+        -144,
+        -144,
+        -144,
+        -144,
+        -87,
+        -75,
+        -87,
+        -144,
+        144,
+        144,
+        144,
+        144,
+        144,
+        144,
+        144,
+        144,
+        144,
+        144,
+        144,
+        144,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "decision": 512,
+      "observation_by_feature": {
+        "velocity_forward": {
+          "raw": 48.890729893308425,
+          "normalized": 0.40742274911090354
+        },
+        "velocity_right": {
+          "raw": -5.189815525263215,
+          "normalized": -0.0864969254210536
+        },
+        "steering": {
+          "raw": 0.315597637918872,
+          "normalized": 0.315597637918872
+        },
+        "road_exit_000deg": {
+          "raw": -144,
+          "normalized": -1.0
+        },
+        "road_exit_030deg": {
+          "raw": -144,
+          "normalized": -1.0
+        },
+        "road_exit_060deg": {
+          "raw": -144,
+          "normalized": -1.0
+        },
+        "road_exit_090deg": {
+          "raw": -144,
+          "normalized": -1.0
+        },
+        "road_exit_120deg": {
+          "raw": -144,
+          "normalized": -1.0
+        },
+        "road_exit_150deg": {
+          "raw": -144,
+          "normalized": -1.0
+        },
+        "road_exit_180deg": {
+          "raw": -144,
+          "normalized": -1.0
+        },
+        "road_exit_210deg": {
+          "raw": -144,
+          "normalized": -1.0
+        },
+        "road_exit_240deg": {
+          "raw": -96,
+          "normalized": -0.6666666666666666
+        },
+        "road_exit_270deg": {
+          "raw": -75,
+          "normalized": -0.5208333333333334
+        },
+        "road_exit_300deg": {
+          "raw": -81,
+          "normalized": -0.5625
+        },
+        "road_exit_330deg": {
+          "raw": -123,
+          "normalized": -0.8541666666666666
+        },
+        "obstacle_000deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_030deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_060deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_090deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_120deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_150deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_180deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_210deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_240deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_270deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_300deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_330deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "vehicle_0_presence": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_0_forward": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_0_right": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_0_velocity_forward": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_0_velocity_right": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_1_presence": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_1_forward": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_1_right": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_1_velocity_forward": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_1_velocity_right": {
+          "raw": 0.0,
+          "normalized": 0.0
+        }
+      },
+      "next_observation_by_feature": {
+        "velocity_forward": {
+          "raw": 52.95318631216643,
+          "normalized": 0.44127655260138693
+        },
+        "velocity_right": {
+          "raw": -7.119361708845569,
+          "normalized": -0.11865602848075948
+        },
+        "steering": {
+          "raw": 0.7314579545102347,
+          "normalized": 0.7314579545102347
+        },
+        "road_exit_000deg": {
+          "raw": -144,
+          "normalized": -1.0
+        },
+        "road_exit_030deg": {
+          "raw": -144,
+          "normalized": -1.0
+        },
+        "road_exit_060deg": {
+          "raw": -144,
+          "normalized": -1.0
+        },
+        "road_exit_090deg": {
+          "raw": -144,
+          "normalized": -1.0
+        },
+        "road_exit_120deg": {
+          "raw": -144,
+          "normalized": -1.0
+        },
+        "road_exit_150deg": {
+          "raw": -144,
+          "normalized": -1.0
+        },
+        "road_exit_180deg": {
+          "raw": -144,
+          "normalized": -1.0
+        },
+        "road_exit_210deg": {
+          "raw": -144,
+          "normalized": -1.0
+        },
+        "road_exit_240deg": {
+          "raw": -87,
+          "normalized": -0.6041666666666666
+        },
+        "road_exit_270deg": {
+          "raw": -75,
+          "normalized": -0.5208333333333334
+        },
+        "road_exit_300deg": {
+          "raw": -87,
+          "normalized": -0.6041666666666666
+        },
+        "road_exit_330deg": {
+          "raw": -144,
+          "normalized": -1.0
+        },
+        "obstacle_000deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_030deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_060deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_090deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_120deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_150deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_180deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_210deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_240deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_270deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_300deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_330deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "vehicle_0_presence": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_0_forward": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_0_right": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_0_velocity_forward": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_0_velocity_right": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_1_presence": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_1_forward": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_1_right": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_1_velocity_forward": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_1_velocity_right": {
+          "raw": 0.0,
+          "normalized": 0.0
+        }
+      }
+    },
+    "optimizer_update": 1,
+    "sampled_update": {
+      "representative_sample_index": 40,
+      "sampled_decision": 474,
+      "batch_size": 64,
+      "transition": {
+        "observation": [
+          59.36517404714951,
+          9.469082392123935,
+          -0.31715338112516755,
+          -144,
+          -144,
+          -144,
+          -144,
+          -144,
+          -144,
+          -144,
+          -144,
+          -81,
+          -144,
+          -144,
+          -144,
+          144,
+          144,
+          144,
+          144,
+          144,
+          144,
+          144,
+          144,
+          144,
+          144,
+          144,
+          144,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "action": 6,
+        "reward": 0.012,
+        "next_observation": [
+          37.314817629090605,
+          6.2424787944434454,
+          -0.7320683884976409,
+          -144,
+          -144,
+          -144,
+          -144,
+          -144,
+          -144,
+          -144,
+          -144,
+          -93,
+          -135,
+          -144,
+          -144,
+          144,
+          144,
+          144,
+          144,
+          144,
+          144,
+          144,
+          144,
+          144,
+          144,
+          144,
+          144,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "terminated": false,
+        "truncated": false,
+        "observation_by_feature": {
+          "velocity_forward": {
+            "raw": 59.36517404714951,
+            "normalized": 0.4947097837262459
+          },
+          "velocity_right": {
+            "raw": 9.469082392123935,
+            "normalized": 0.15781803986873225
+          },
+          "steering": {
+            "raw": -0.31715338112516755,
+            "normalized": -0.31715338112516755
+          },
+          "road_exit_000deg": {
+            "raw": -144,
+            "normalized": -1.0
+          },
+          "road_exit_030deg": {
+            "raw": -144,
+            "normalized": -1.0
+          },
+          "road_exit_060deg": {
+            "raw": -144,
+            "normalized": -1.0
+          },
+          "road_exit_090deg": {
+            "raw": -144,
+            "normalized": -1.0
+          },
+          "road_exit_120deg": {
+            "raw": -144,
+            "normalized": -1.0
+          },
+          "road_exit_150deg": {
+            "raw": -144,
+            "normalized": -1.0
+          },
+          "road_exit_180deg": {
+            "raw": -144,
+            "normalized": -1.0
+          },
+          "road_exit_210deg": {
+            "raw": -144,
+            "normalized": -1.0
+          },
+          "road_exit_240deg": {
+            "raw": -81,
+            "normalized": -0.5625
+          },
+          "road_exit_270deg": {
+            "raw": -144,
+            "normalized": -1.0
+          },
+          "road_exit_300deg": {
+            "raw": -144,
+            "normalized": -1.0
+          },
+          "road_exit_330deg": {
+            "raw": -144,
+            "normalized": -1.0
+          },
+          "obstacle_000deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "obstacle_030deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "obstacle_060deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "obstacle_090deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "obstacle_120deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "obstacle_150deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "obstacle_180deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "obstacle_210deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "obstacle_240deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "obstacle_270deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "obstacle_300deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "obstacle_330deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "vehicle_0_presence": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_0_forward": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_0_right": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_0_velocity_forward": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_0_velocity_right": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_1_presence": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_1_forward": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_1_right": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_1_velocity_forward": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_1_velocity_right": {
+            "raw": 0.0,
+            "normalized": 0.0
+          }
+        },
+        "next_observation_by_feature": {
+          "velocity_forward": {
+            "raw": 37.314817629090605,
+            "normalized": 0.31095681357575505
+          },
+          "velocity_right": {
+            "raw": 6.2424787944434454,
+            "normalized": 0.10404131324072409
+          },
+          "steering": {
+            "raw": -0.7320683884976409,
+            "normalized": -0.7320683884976409
+          },
+          "road_exit_000deg": {
+            "raw": -144,
+            "normalized": -1.0
+          },
+          "road_exit_030deg": {
+            "raw": -144,
+            "normalized": -1.0
+          },
+          "road_exit_060deg": {
+            "raw": -144,
+            "normalized": -1.0
+          },
+          "road_exit_090deg": {
+            "raw": -144,
+            "normalized": -1.0
+          },
+          "road_exit_120deg": {
+            "raw": -144,
+            "normalized": -1.0
+          },
+          "road_exit_150deg": {
+            "raw": -144,
+            "normalized": -1.0
+          },
+          "road_exit_180deg": {
+            "raw": -144,
+            "normalized": -1.0
+          },
+          "road_exit_210deg": {
+            "raw": -144,
+            "normalized": -1.0
+          },
+          "road_exit_240deg": {
+            "raw": -93,
+            "normalized": -0.6458333333333334
+          },
+          "road_exit_270deg": {
+            "raw": -135,
+            "normalized": -0.9375
+          },
+          "road_exit_300deg": {
+            "raw": -144,
+            "normalized": -1.0
+          },
+          "road_exit_330deg": {
+            "raw": -144,
+            "normalized": -1.0
+          },
+          "obstacle_000deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "obstacle_030deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "obstacle_060deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "obstacle_090deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "obstacle_120deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "obstacle_150deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "obstacle_180deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "obstacle_210deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "obstacle_240deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "obstacle_270deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "obstacle_300deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "obstacle_330deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "vehicle_0_presence": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_0_forward": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_0_right": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_0_velocity_forward": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_0_velocity_right": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_1_presence": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_1_forward": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_1_right": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_1_velocity_forward": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_1_velocity_right": {
+            "raw": 0.0,
+            "normalized": 0.0
+          }
+        }
+      },
+      "online_q": [
+        1.4842060804367065,
+        1.4931129217147827,
+        1.5284538269042969,
+        1.482580542564392,
+        1.4437905550003052,
+        1.482932686805725,
+        1.4451699256896973,
+        1.48066246509552,
+        1.4744772911071777
+      ],
+      "target_next_q": [
+        1.4596580266952515,
+        1.4733319282531738,
+        1.4981601238250732,
+        1.4655356407165527,
+        1.4378585815429688,
+        1.459968090057373,
+        1.4387335777282715,
+        1.4622644186019897,
+        1.4626893997192383
+      ],
+      "prediction": 1.4451699256896973,
+      "bellman_target": 1.495178461074829,
+      "td_error_target_minus_prediction": 0.050008535385131836,
+      "sample_smooth_l1": 0.0012504267506301403,
+      "batch_smooth_l1": 0.00014612874656450003,
+      "gradient_norm_before_clip": 0.013471569865942001,
+      "demo_cross_entropy": null,
+      "demo_weight": 0.0,
+      "total_optimizer_loss": 0.00014612874656450003,
+      "output_weight": {
+        "action_row": 6,
+        "hidden_column": 41,
+        "before": 0.212121844291687,
+        "batch_gradient_after_clip": -0.0008223218028433621,
+        "after": 0.2123718410730362
+      },
+      "environment_recording": {
+        "recording": "train-0002",
+        "decision_in_episode": 86,
+        "components": {
+          "alive": 0.012,
+          "novelty": 0.0,
+          "collision": 0.0
+        },
+        "epsilon": 0.24527,
+        "exploratory": true,
+        "q_values": [
+          1.484205961227417,
+          1.4931129217147827,
+          1.5284541845321655,
+          1.4825807809829712,
+          1.4437906742095947,
+          1.4829328060150146,
+          1.4451699256896973,
+          1.48066246509552,
+          1.4744771718978882
+        ]
+      }
+    }
+  },
+  "middle": {
+    "collected": {
+      "frame": 594,
+      "end": 600,
+      "observation": [
+        69.88143936559709,
+        -2.2452909676823616,
+        0.06671880235599033,
+        144,
+        144,
+        78,
+        60,
+        63,
+        90,
+        144,
+        90,
+        39,
+        30,
+        33,
+        144,
+        144,
+        144,
+        144,
+        144,
+        96,
+        138,
+        144,
+        144,
+        51,
+        39,
+        144,
+        144,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "action": 1,
+      "q_values": [
+        1.8533183336257935,
+        1.8575526475906372,
+        1.8318512439727783,
+        1.856406569480896,
+        1.8388842344284058,
+        1.842886209487915,
+        1.8564908504486084,
+        1.8430702686309814,
+        1.8261356353759766
+      ],
+      "epsilon": 0.10000999999999999,
+      "exploratory": false,
+      "reward": 0.012,
+      "components": {
+        "alive": 0.012,
+        "novelty": 0.0,
+        "collision": 0.0
+      },
+      "cumulative": 1.6000000000000005,
+      "survival": 10.0,
+      "stationary": 0.0,
+      "distance": 339.6530697683861,
+      "terminated": false,
+      "truncated": true,
+      "next_observation": [
+        77.78305070228102,
+        -1.4795934395358383,
+        0.026178757774627887,
+        144,
+        144,
+        78,
+        63,
+        66,
+        93,
+        144,
+        81,
+        36,
+        30,
+        30,
+        135,
+        144,
+        144,
+        144,
+        144,
+        96,
+        141,
+        144,
+        144,
+        48,
+        72,
+        144,
+        144,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "decision": 15000,
+      "observation_by_feature": {
+        "velocity_forward": {
+          "raw": 69.88143936559709,
+          "normalized": 0.5823453280466424
+        },
+        "velocity_right": {
+          "raw": -2.2452909676823616,
+          "normalized": -0.03742151612803936
+        },
+        "steering": {
+          "raw": 0.06671880235599033,
+          "normalized": 0.06671880235599033
+        },
+        "road_exit_000deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "road_exit_030deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "road_exit_060deg": {
+          "raw": 78,
+          "normalized": 0.5416666666666666
+        },
+        "road_exit_090deg": {
+          "raw": 60,
+          "normalized": 0.4166666666666667
+        },
+        "road_exit_120deg": {
+          "raw": 63,
+          "normalized": 0.4375
+        },
+        "road_exit_150deg": {
+          "raw": 90,
+          "normalized": 0.625
+        },
+        "road_exit_180deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "road_exit_210deg": {
+          "raw": 90,
+          "normalized": 0.625
+        },
+        "road_exit_240deg": {
+          "raw": 39,
+          "normalized": 0.2708333333333333
+        },
+        "road_exit_270deg": {
+          "raw": 30,
+          "normalized": 0.20833333333333334
+        },
+        "road_exit_300deg": {
+          "raw": 33,
+          "normalized": 0.22916666666666666
+        },
+        "road_exit_330deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_000deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_030deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_060deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_090deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_120deg": {
+          "raw": 96,
+          "normalized": 0.6666666666666666
+        },
+        "obstacle_150deg": {
+          "raw": 138,
+          "normalized": 0.9583333333333334
+        },
+        "obstacle_180deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_210deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_240deg": {
+          "raw": 51,
+          "normalized": 0.3541666666666667
+        },
+        "obstacle_270deg": {
+          "raw": 39,
+          "normalized": 0.2708333333333333
+        },
+        "obstacle_300deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_330deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "vehicle_0_presence": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_0_forward": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_0_right": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_0_velocity_forward": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_0_velocity_right": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_1_presence": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_1_forward": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_1_right": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_1_velocity_forward": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_1_velocity_right": {
+          "raw": 0.0,
+          "normalized": 0.0
+        }
+      },
+      "next_observation_by_feature": {
+        "velocity_forward": {
+          "raw": 77.78305070228102,
+          "normalized": 0.6481920891856752
+        },
+        "velocity_right": {
+          "raw": -1.4795934395358383,
+          "normalized": -0.02465989065893064
+        },
+        "steering": {
+          "raw": 0.026178757774627887,
+          "normalized": 0.026178757774627887
+        },
+        "road_exit_000deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "road_exit_030deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "road_exit_060deg": {
+          "raw": 78,
+          "normalized": 0.5416666666666666
+        },
+        "road_exit_090deg": {
+          "raw": 63,
+          "normalized": 0.4375
+        },
+        "road_exit_120deg": {
+          "raw": 66,
+          "normalized": 0.4583333333333333
+        },
+        "road_exit_150deg": {
+          "raw": 93,
+          "normalized": 0.6458333333333334
+        },
+        "road_exit_180deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "road_exit_210deg": {
+          "raw": 81,
+          "normalized": 0.5625
+        },
+        "road_exit_240deg": {
+          "raw": 36,
+          "normalized": 0.25
+        },
+        "road_exit_270deg": {
+          "raw": 30,
+          "normalized": 0.20833333333333334
+        },
+        "road_exit_300deg": {
+          "raw": 30,
+          "normalized": 0.20833333333333334
+        },
+        "road_exit_330deg": {
+          "raw": 135,
+          "normalized": 0.9375
+        },
+        "obstacle_000deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_030deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_060deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_090deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_120deg": {
+          "raw": 96,
+          "normalized": 0.6666666666666666
+        },
+        "obstacle_150deg": {
+          "raw": 141,
+          "normalized": 0.9791666666666666
+        },
+        "obstacle_180deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_210deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_240deg": {
+          "raw": 48,
+          "normalized": 0.3333333333333333
+        },
+        "obstacle_270deg": {
+          "raw": 72,
+          "normalized": 0.5
+        },
+        "obstacle_300deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_330deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "vehicle_0_presence": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_0_forward": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_0_right": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_0_velocity_forward": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_0_velocity_right": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_1_presence": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_1_forward": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_1_right": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_1_velocity_forward": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_1_velocity_right": {
+          "raw": 0.0,
+          "normalized": 0.0
+        }
+      }
+    },
+    "optimizer_update": 3623,
+    "sampled_update": {
+      "representative_sample_index": 11,
+      "sampled_decision": 7785,
+      "batch_size": 64,
+      "transition": {
+        "observation": [
+          -62.587394037646504,
+          6.602664030643332,
+          0.24880537705906708,
+          -6,
+          -6,
+          -9,
+          -15,
+          -144,
+          -144,
+          -144,
+          -144,
+          -105,
+          -69,
+          -48,
+          -9,
+          120,
+          108,
+          135,
+          144,
+          60,
+          12,
+          9,
+          9,
+          9,
+          18,
+          144,
+          144,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "action": 8,
+        "reward": 0.012,
+        "next_observation": [
+          -62.002790732747386,
+          -2.390300976052391,
+          0.705250373490735,
+          -15,
+          -12,
+          -15,
+          -24,
+          -144,
+          -144,
+          -144,
+          -144,
+          -132,
+          -75,
+          -66,
+          -24,
+          144,
+          114,
+          132,
+          144,
+          144,
+          3,
+          3,
+          3,
+          3,
+          3,
+          144,
+          144,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "terminated": false,
+        "truncated": false,
+        "observation_by_feature": {
+          "velocity_forward": {
+            "raw": -62.587394037646504,
+            "normalized": -0.5215616169803875
+          },
+          "velocity_right": {
+            "raw": 6.602664030643332,
+            "normalized": 0.1100444005107222
+          },
+          "steering": {
+            "raw": 0.24880537705906708,
+            "normalized": 0.24880537705906708
+          },
+          "road_exit_000deg": {
+            "raw": -6,
+            "normalized": -0.041666666666666664
+          },
+          "road_exit_030deg": {
+            "raw": -6,
+            "normalized": -0.041666666666666664
+          },
+          "road_exit_060deg": {
+            "raw": -9,
+            "normalized": -0.0625
+          },
+          "road_exit_090deg": {
+            "raw": -15,
+            "normalized": -0.10416666666666667
+          },
+          "road_exit_120deg": {
+            "raw": -144,
+            "normalized": -1.0
+          },
+          "road_exit_150deg": {
+            "raw": -144,
+            "normalized": -1.0
+          },
+          "road_exit_180deg": {
+            "raw": -144,
+            "normalized": -1.0
+          },
+          "road_exit_210deg": {
+            "raw": -144,
+            "normalized": -1.0
+          },
+          "road_exit_240deg": {
+            "raw": -105,
+            "normalized": -0.7291666666666666
+          },
+          "road_exit_270deg": {
+            "raw": -69,
+            "normalized": -0.4791666666666667
+          },
+          "road_exit_300deg": {
+            "raw": -48,
+            "normalized": -0.3333333333333333
+          },
+          "road_exit_330deg": {
+            "raw": -9,
+            "normalized": -0.0625
+          },
+          "obstacle_000deg": {
+            "raw": 120,
+            "normalized": 0.8333333333333334
+          },
+          "obstacle_030deg": {
+            "raw": 108,
+            "normalized": 0.75
+          },
+          "obstacle_060deg": {
+            "raw": 135,
+            "normalized": 0.9375
+          },
+          "obstacle_090deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "obstacle_120deg": {
+            "raw": 60,
+            "normalized": 0.4166666666666667
+          },
+          "obstacle_150deg": {
+            "raw": 12,
+            "normalized": 0.08333333333333333
+          },
+          "obstacle_180deg": {
+            "raw": 9,
+            "normalized": 0.0625
+          },
+          "obstacle_210deg": {
+            "raw": 9,
+            "normalized": 0.0625
+          },
+          "obstacle_240deg": {
+            "raw": 9,
+            "normalized": 0.0625
+          },
+          "obstacle_270deg": {
+            "raw": 18,
+            "normalized": 0.125
+          },
+          "obstacle_300deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "obstacle_330deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "vehicle_0_presence": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_0_forward": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_0_right": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_0_velocity_forward": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_0_velocity_right": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_1_presence": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_1_forward": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_1_right": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_1_velocity_forward": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_1_velocity_right": {
+            "raw": 0.0,
+            "normalized": 0.0
+          }
+        },
+        "next_observation_by_feature": {
+          "velocity_forward": {
+            "raw": -62.002790732747386,
+            "normalized": -0.5166899227728948
+          },
+          "velocity_right": {
+            "raw": -2.390300976052391,
+            "normalized": -0.03983834960087318
+          },
+          "steering": {
+            "raw": 0.705250373490735,
+            "normalized": 0.705250373490735
+          },
+          "road_exit_000deg": {
+            "raw": -15,
+            "normalized": -0.10416666666666667
+          },
+          "road_exit_030deg": {
+            "raw": -12,
+            "normalized": -0.08333333333333333
+          },
+          "road_exit_060deg": {
+            "raw": -15,
+            "normalized": -0.10416666666666667
+          },
+          "road_exit_090deg": {
+            "raw": -24,
+            "normalized": -0.16666666666666666
+          },
+          "road_exit_120deg": {
+            "raw": -144,
+            "normalized": -1.0
+          },
+          "road_exit_150deg": {
+            "raw": -144,
+            "normalized": -1.0
+          },
+          "road_exit_180deg": {
+            "raw": -144,
+            "normalized": -1.0
+          },
+          "road_exit_210deg": {
+            "raw": -144,
+            "normalized": -1.0
+          },
+          "road_exit_240deg": {
+            "raw": -132,
+            "normalized": -0.9166666666666666
+          },
+          "road_exit_270deg": {
+            "raw": -75,
+            "normalized": -0.5208333333333334
+          },
+          "road_exit_300deg": {
+            "raw": -66,
+            "normalized": -0.4583333333333333
+          },
+          "road_exit_330deg": {
+            "raw": -24,
+            "normalized": -0.16666666666666666
+          },
+          "obstacle_000deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "obstacle_030deg": {
+            "raw": 114,
+            "normalized": 0.7916666666666666
+          },
+          "obstacle_060deg": {
+            "raw": 132,
+            "normalized": 0.9166666666666666
+          },
+          "obstacle_090deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "obstacle_120deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "obstacle_150deg": {
+            "raw": 3,
+            "normalized": 0.020833333333333332
+          },
+          "obstacle_180deg": {
+            "raw": 3,
+            "normalized": 0.020833333333333332
+          },
+          "obstacle_210deg": {
+            "raw": 3,
+            "normalized": 0.020833333333333332
+          },
+          "obstacle_240deg": {
+            "raw": 3,
+            "normalized": 0.020833333333333332
+          },
+          "obstacle_270deg": {
+            "raw": 3,
+            "normalized": 0.020833333333333332
+          },
+          "obstacle_300deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "obstacle_330deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "vehicle_0_presence": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_0_forward": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_0_right": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_0_velocity_forward": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_0_velocity_right": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_1_presence": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_1_forward": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_1_right": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_1_velocity_forward": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_1_velocity_right": {
+            "raw": 0.0,
+            "normalized": 0.0
+          }
+        }
+      },
+      "online_q": [
+        0.12035831809043884,
+        0.0993390902876854,
+        0.047740064561367035,
+        0.011121353134512901,
+        0.11852993071079254,
+        0.12392552942037582,
+        0.047050103545188904,
+        0.03927529230713844,
+        -0.06889668852090836
+      ],
+      "target_next_q": [
+        0.11831862479448318,
+        0.08371039479970932,
+        0.003219202160835266,
+        -0.002159153576940298,
+        0.13314515352249146,
+        0.1363908052444458,
+        0.029103852808475494,
+        0.046941276639699936,
+        -0.004739787429571152
+      ],
+      "prediction": -0.06889668852090836,
+      "bellman_target": 0.1470268964767456,
+      "td_error_target_minus_prediction": 0.21592357754707336,
+      "sample_smooth_l1": 0.023311495780944824,
+      "batch_smooth_l1": 0.0007169221062213182,
+      "gradient_norm_before_clip": 0.037848182022571564,
+      "demo_cross_entropy": null,
+      "demo_weight": 0.0,
+      "total_optimizer_loss": 0.0007169221062213182,
+      "output_weight": {
+        "action_row": 8,
+        "hidden_column": 11,
+        "before": -0.09149738401174545,
+        "batch_gradient_after_clip": -0.0018814380746334791,
+        "after": -0.09144953638315201
+      },
+      "environment_recording": {
+        "recording": "train-0047",
+        "decision_in_episode": 38,
+        "components": {
+          "alive": 0.012,
+          "novelty": 0.0,
+          "collision": 0.0
+        },
+        "epsilon": 0.17215999999999998,
+        "exploratory": false,
+        "q_values": [
+          1.0095176696777344,
+          0.9655385613441467,
+          1.0067558288574219,
+          1.0262722969055176,
+          1.0437871217727661,
+          1.0461747646331787,
+          1.0375334024429321,
+          1.0321496725082397,
+          1.0687369108200073
+        ]
+      }
+    }
+  },
+  "end": {
+    "collected": {
+      "frame": 402,
+      "end": 408,
+      "observation": [
+        -3.2880143998637044,
+        -0.06413096681722608,
+        0.999999826312179,
+        117,
+        144,
+        63,
+        99,
+        144,
+        75,
+        42,
+        144,
+        144,
+        78,
+        66,
+        72,
+        102,
+        144,
+        87,
+        117,
+        144,
+        129,
+        75,
+        144,
+        129,
+        69,
+        57,
+        63,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "action": 5,
+      "q_values": [
+        1.8404631614685059,
+        1.8724355697631836,
+        1.8697154521942139,
+        1.8737351894378662,
+        1.8583868741989136,
+        1.889967441558838,
+        1.8267629146575928,
+        1.8625231981277466,
+        1.8822007179260254
+      ],
+      "epsilon": 0.05,
+      "exploratory": false,
+      "reward": 0.012,
+      "components": {
+        "alive": 0.012,
+        "novelty": 0.0,
+        "collision": 0.0
+      },
+      "cumulative": 0.9410000000000006,
+      "survival": 6.8,
+      "stationary": 1.5833333333333333,
+      "distance": 128.75329163657926,
+      "terminated": false,
+      "truncated": true,
+      "next_observation": [
+        -3.196315814170212,
+        -0.06060124287512325,
+        0.9999999318493252,
+        114,
+        144,
+        63,
+        99,
+        144,
+        78,
+        39,
+        144,
+        144,
+        81,
+        66,
+        72,
+        99,
+        144,
+        90,
+        114,
+        144,
+        132,
+        72,
+        144,
+        132,
+        69,
+        57,
+        63,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "decision": 30000,
+      "observation_by_feature": {
+        "velocity_forward": {
+          "raw": -3.2880143998637044,
+          "normalized": -0.027400119998864204
+        },
+        "velocity_right": {
+          "raw": -0.06413096681722608,
+          "normalized": -0.001068849446953768
+        },
+        "steering": {
+          "raw": 0.999999826312179,
+          "normalized": 0.999999826312179
+        },
+        "road_exit_000deg": {
+          "raw": 117,
+          "normalized": 0.8125
+        },
+        "road_exit_030deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "road_exit_060deg": {
+          "raw": 63,
+          "normalized": 0.4375
+        },
+        "road_exit_090deg": {
+          "raw": 99,
+          "normalized": 0.6875
+        },
+        "road_exit_120deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "road_exit_150deg": {
+          "raw": 75,
+          "normalized": 0.5208333333333334
+        },
+        "road_exit_180deg": {
+          "raw": 42,
+          "normalized": 0.2916666666666667
+        },
+        "road_exit_210deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "road_exit_240deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "road_exit_270deg": {
+          "raw": 78,
+          "normalized": 0.5416666666666666
+        },
+        "road_exit_300deg": {
+          "raw": 66,
+          "normalized": 0.4583333333333333
+        },
+        "road_exit_330deg": {
+          "raw": 72,
+          "normalized": 0.5
+        },
+        "obstacle_000deg": {
+          "raw": 102,
+          "normalized": 0.7083333333333334
+        },
+        "obstacle_030deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_060deg": {
+          "raw": 87,
+          "normalized": 0.6041666666666666
+        },
+        "obstacle_090deg": {
+          "raw": 117,
+          "normalized": 0.8125
+        },
+        "obstacle_120deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_150deg": {
+          "raw": 129,
+          "normalized": 0.8958333333333334
+        },
+        "obstacle_180deg": {
+          "raw": 75,
+          "normalized": 0.5208333333333334
+        },
+        "obstacle_210deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_240deg": {
+          "raw": 129,
+          "normalized": 0.8958333333333334
+        },
+        "obstacle_270deg": {
+          "raw": 69,
+          "normalized": 0.4791666666666667
+        },
+        "obstacle_300deg": {
+          "raw": 57,
+          "normalized": 0.3958333333333333
+        },
+        "obstacle_330deg": {
+          "raw": 63,
+          "normalized": 0.4375
+        },
+        "vehicle_0_presence": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_0_forward": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_0_right": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_0_velocity_forward": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_0_velocity_right": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_1_presence": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_1_forward": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_1_right": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_1_velocity_forward": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_1_velocity_right": {
+          "raw": 0.0,
+          "normalized": 0.0
+        }
+      },
+      "next_observation_by_feature": {
+        "velocity_forward": {
+          "raw": -3.196315814170212,
+          "normalized": -0.0266359651180851
+        },
+        "velocity_right": {
+          "raw": -0.06060124287512325,
+          "normalized": -0.0010100207145853875
+        },
+        "steering": {
+          "raw": 0.9999999318493252,
+          "normalized": 0.9999999318493252
+        },
+        "road_exit_000deg": {
+          "raw": 114,
+          "normalized": 0.7916666666666666
+        },
+        "road_exit_030deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "road_exit_060deg": {
+          "raw": 63,
+          "normalized": 0.4375
+        },
+        "road_exit_090deg": {
+          "raw": 99,
+          "normalized": 0.6875
+        },
+        "road_exit_120deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "road_exit_150deg": {
+          "raw": 78,
+          "normalized": 0.5416666666666666
+        },
+        "road_exit_180deg": {
+          "raw": 39,
+          "normalized": 0.2708333333333333
+        },
+        "road_exit_210deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "road_exit_240deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "road_exit_270deg": {
+          "raw": 81,
+          "normalized": 0.5625
+        },
+        "road_exit_300deg": {
+          "raw": 66,
+          "normalized": 0.4583333333333333
+        },
+        "road_exit_330deg": {
+          "raw": 72,
+          "normalized": 0.5
+        },
+        "obstacle_000deg": {
+          "raw": 99,
+          "normalized": 0.6875
+        },
+        "obstacle_030deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_060deg": {
+          "raw": 90,
+          "normalized": 0.625
+        },
+        "obstacle_090deg": {
+          "raw": 114,
+          "normalized": 0.7916666666666666
+        },
+        "obstacle_120deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_150deg": {
+          "raw": 132,
+          "normalized": 0.9166666666666666
+        },
+        "obstacle_180deg": {
+          "raw": 72,
+          "normalized": 0.5
+        },
+        "obstacle_210deg": {
+          "raw": 144,
+          "normalized": 1.0
+        },
+        "obstacle_240deg": {
+          "raw": 132,
+          "normalized": 0.9166666666666666
+        },
+        "obstacle_270deg": {
+          "raw": 69,
+          "normalized": 0.4791666666666667
+        },
+        "obstacle_300deg": {
+          "raw": 57,
+          "normalized": 0.3958333333333333
+        },
+        "obstacle_330deg": {
+          "raw": 63,
+          "normalized": 0.4375
+        },
+        "vehicle_0_presence": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_0_forward": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_0_right": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_0_velocity_forward": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_0_velocity_right": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_1_presence": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_1_forward": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_1_right": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_1_velocity_forward": {
+          "raw": 0.0,
+          "normalized": 0.0
+        },
+        "vehicle_1_velocity_right": {
+          "raw": 0.0,
+          "normalized": 0.0
+        }
+      }
+    },
+    "optimizer_update": 7373,
+    "sampled_update": {
+      "representative_sample_index": 49,
+      "sampled_decision": 25027,
+      "batch_size": 64,
+      "transition": {
+        "observation": [
+          -23.821254635159054,
+          -0.0003008588054065342,
+          2.5043476069546775e-05,
+          144,
+          99,
+          60,
+          54,
+          60,
+          69,
+          60,
+          72,
+          126,
+          144,
+          54,
+          81,
+          144,
+          84,
+          48,
+          45,
+          51,
+          60,
+          51,
+          60,
+          108,
+          144,
+          72,
+          96,
+          1.0,
+          143.80930660745238,
+          -3.203573925732669,
+          23.821254635159054,
+          0.0003008588054065342,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "action": 2,
+        "reward": 0.012,
+        "next_observation": [
+          -13.30735802148163,
+          -0.35049076691816333,
+          0.6076353105402583,
+          144,
+          105,
+          60,
+          54,
+          60,
+          69,
+          60,
+          69,
+          117,
+          144,
+          60,
+          78,
+          144,
+          87,
+          51,
+          45,
+          51,
+          57,
+          51,
+          57,
+          99,
+          144,
+          78,
+          90,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "terminated": false,
+        "truncated": false,
+        "observation_by_feature": {
+          "velocity_forward": {
+            "raw": -23.821254635159054,
+            "normalized": -0.1985104552929921
+          },
+          "velocity_right": {
+            "raw": -0.0003008588054065342,
+            "normalized": -5.014313423442236e-06
+          },
+          "steering": {
+            "raw": 2.5043476069546775e-05,
+            "normalized": 2.5043476069546775e-05
+          },
+          "road_exit_000deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "road_exit_030deg": {
+            "raw": 99,
+            "normalized": 0.6875
+          },
+          "road_exit_060deg": {
+            "raw": 60,
+            "normalized": 0.4166666666666667
+          },
+          "road_exit_090deg": {
+            "raw": 54,
+            "normalized": 0.375
+          },
+          "road_exit_120deg": {
+            "raw": 60,
+            "normalized": 0.4166666666666667
+          },
+          "road_exit_150deg": {
+            "raw": 69,
+            "normalized": 0.4791666666666667
+          },
+          "road_exit_180deg": {
+            "raw": 60,
+            "normalized": 0.4166666666666667
+          },
+          "road_exit_210deg": {
+            "raw": 72,
+            "normalized": 0.5
+          },
+          "road_exit_240deg": {
+            "raw": 126,
+            "normalized": 0.875
+          },
+          "road_exit_270deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "road_exit_300deg": {
+            "raw": 54,
+            "normalized": 0.375
+          },
+          "road_exit_330deg": {
+            "raw": 81,
+            "normalized": 0.5625
+          },
+          "obstacle_000deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "obstacle_030deg": {
+            "raw": 84,
+            "normalized": 0.5833333333333334
+          },
+          "obstacle_060deg": {
+            "raw": 48,
+            "normalized": 0.3333333333333333
+          },
+          "obstacle_090deg": {
+            "raw": 45,
+            "normalized": 0.3125
+          },
+          "obstacle_120deg": {
+            "raw": 51,
+            "normalized": 0.3541666666666667
+          },
+          "obstacle_150deg": {
+            "raw": 60,
+            "normalized": 0.4166666666666667
+          },
+          "obstacle_180deg": {
+            "raw": 51,
+            "normalized": 0.3541666666666667
+          },
+          "obstacle_210deg": {
+            "raw": 60,
+            "normalized": 0.4166666666666667
+          },
+          "obstacle_240deg": {
+            "raw": 108,
+            "normalized": 0.75
+          },
+          "obstacle_270deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "obstacle_300deg": {
+            "raw": 72,
+            "normalized": 0.5
+          },
+          "obstacle_330deg": {
+            "raw": 96,
+            "normalized": 0.6666666666666666
+          },
+          "vehicle_0_presence": {
+            "raw": 1.0,
+            "normalized": 1.0
+          },
+          "vehicle_0_forward": {
+            "raw": 143.80930660745238,
+            "normalized": 0.9986757403295304
+          },
+          "vehicle_0_right": {
+            "raw": -3.203573925732669,
+            "normalized": -0.044494082301842625
+          },
+          "vehicle_0_velocity_forward": {
+            "raw": 23.821254635159054,
+            "normalized": 0.1985104552929921
+          },
+          "vehicle_0_velocity_right": {
+            "raw": 0.0003008588054065342,
+            "normalized": 5.014313423442236e-06
+          },
+          "vehicle_1_presence": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_1_forward": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_1_right": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_1_velocity_forward": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_1_velocity_right": {
+            "raw": 0.0,
+            "normalized": 0.0
+          }
+        },
+        "next_observation_by_feature": {
+          "velocity_forward": {
+            "raw": -13.30735802148163,
+            "normalized": -0.11089465017901358
+          },
+          "velocity_right": {
+            "raw": -0.35049076691816333,
+            "normalized": -0.005841512781969389
+          },
+          "steering": {
+            "raw": 0.6076353105402583,
+            "normalized": 0.6076353105402583
+          },
+          "road_exit_000deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "road_exit_030deg": {
+            "raw": 105,
+            "normalized": 0.7291666666666666
+          },
+          "road_exit_060deg": {
+            "raw": 60,
+            "normalized": 0.4166666666666667
+          },
+          "road_exit_090deg": {
+            "raw": 54,
+            "normalized": 0.375
+          },
+          "road_exit_120deg": {
+            "raw": 60,
+            "normalized": 0.4166666666666667
+          },
+          "road_exit_150deg": {
+            "raw": 69,
+            "normalized": 0.4791666666666667
+          },
+          "road_exit_180deg": {
+            "raw": 60,
+            "normalized": 0.4166666666666667
+          },
+          "road_exit_210deg": {
+            "raw": 69,
+            "normalized": 0.4791666666666667
+          },
+          "road_exit_240deg": {
+            "raw": 117,
+            "normalized": 0.8125
+          },
+          "road_exit_270deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "road_exit_300deg": {
+            "raw": 60,
+            "normalized": 0.4166666666666667
+          },
+          "road_exit_330deg": {
+            "raw": 78,
+            "normalized": 0.5416666666666666
+          },
+          "obstacle_000deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "obstacle_030deg": {
+            "raw": 87,
+            "normalized": 0.6041666666666666
+          },
+          "obstacle_060deg": {
+            "raw": 51,
+            "normalized": 0.3541666666666667
+          },
+          "obstacle_090deg": {
+            "raw": 45,
+            "normalized": 0.3125
+          },
+          "obstacle_120deg": {
+            "raw": 51,
+            "normalized": 0.3541666666666667
+          },
+          "obstacle_150deg": {
+            "raw": 57,
+            "normalized": 0.3958333333333333
+          },
+          "obstacle_180deg": {
+            "raw": 51,
+            "normalized": 0.3541666666666667
+          },
+          "obstacle_210deg": {
+            "raw": 57,
+            "normalized": 0.3958333333333333
+          },
+          "obstacle_240deg": {
+            "raw": 99,
+            "normalized": 0.6875
+          },
+          "obstacle_270deg": {
+            "raw": 144,
+            "normalized": 1.0
+          },
+          "obstacle_300deg": {
+            "raw": 78,
+            "normalized": 0.5416666666666666
+          },
+          "obstacle_330deg": {
+            "raw": 90,
+            "normalized": 0.625
+          },
+          "vehicle_0_presence": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_0_forward": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_0_right": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_0_velocity_forward": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_0_velocity_right": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_1_presence": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_1_forward": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_1_right": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_1_velocity_forward": {
+            "raw": 0.0,
+            "normalized": 0.0
+          },
+          "vehicle_1_velocity_right": {
+            "raw": 0.0,
+            "normalized": 0.0
+          }
+        }
+      },
+      "online_q": [
+        1.6739975214004517,
+        1.7043039798736572,
+        1.7028298377990723,
+        1.682226300239563,
+        1.6792553663253784,
+        1.6700856685638428,
+        1.6773031949996948,
+        1.7002023458480835,
+        1.6850498914718628
+      ],
+      "target_next_q": [
+        1.8427578210830688,
+        1.8445595502853394,
+        1.8513693809509277,
+        1.8319011926651,
+        1.8272703886032104,
+        1.8242144584655762,
+        1.8161649703979492,
+        1.8228754997253418,
+        1.8148728609085083
+      ],
+      "prediction": 1.7028298377990723,
+      "bellman_target": 1.8448556661605835,
+      "td_error_target_minus_prediction": 0.14202582836151123,
+      "sample_smooth_l1": 0.010085668414831161,
+      "batch_smooth_l1": 0.00039695616578683257,
+      "gradient_norm_before_clip": 0.05244787409901619,
+      "demo_cross_entropy": null,
+      "demo_weight": 0.0,
+      "total_optimizer_loss": 0.00039695616578683257,
+      "output_weight": {
+        "action_row": 2,
+        "hidden_column": 41,
+        "before": 0.19022998213768005,
+        "batch_gradient_after_clip": -0.0032082400284707546,
+        "after": 0.19029836356639862
+      },
+      "environment_recording": {
+        "recording": "train-0091",
+        "decision_in_episode": 27,
+        "components": {
+          "alive": 0.012,
+          "novelty": 0.0,
+          "collision": 0.0
+        },
+        "epsilon": 0.05,
+        "exploratory": false,
+        "q_values": [
+          1.6030604839324951,
+          1.6202605962753296,
+          1.627544641494751,
+          1.5892009735107422,
+          1.604293704032898,
+          1.5783336162567139,
+          1.6094762086868286,
+          1.618917465209961,
+          1.5960030555725098
+        ]
+      }
+    }
+  }
+}
