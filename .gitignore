@@ -3,13 +3,11 @@ __pycache__/
 .venv/
 recordings/
 efficientnet_small_data/
-processed_full_recordings/
-processed_full_actions/
-processed_full_actions_recovered/
+processed_data/
 .*.prepare.lock
 
 .notebook-output/
-.processed_full_actions_recovered-*/
+.processed_data-*/
 /Freeway Drift - Submission.zip
 /Freeway Drift - Submission.zip.part
 .DS_Store

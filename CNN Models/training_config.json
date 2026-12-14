@@ -1,6 +1,6 @@
 {
   "recordings": "Freeway-Drift/recordings",
-  "data": "processed_full_actions_recovered",
+  "data": "processed_data",
   "storage_mode": "linked",
   "runs": "runs",
   "epochs": 5,

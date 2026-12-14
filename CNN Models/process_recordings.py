@@ -392,7 +392,7 @@ def get_dataloaders(data_dir=None, batch_size=32, num_workers=0, transform=None,
     from torchvision import transforms
     from multimodal import collate_world_batch
 
-    root = Path(data_dir) if data_dir is not None else PROJECT_ROOT / "processed_full_actions_recovered"
+    root = Path(data_dir) if data_dir is not None else PROJECT_ROOT / "processed_data"
     if not (root / "summary.json").is_file():
         raise ValueError(f"No dataset summary in {root}; export the recordings first")
     summary = json.loads((root / "summary.json").read_text())
@@ -428,7 +428,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--recordings", type=Path,
                         default=PROJECT_ROOT / "Freeway-Drift" / "recordings")
-    parser.add_argument("--output", type=Path, default=PROJECT_ROOT / "processed_full_actions_recovered")
+    parser.add_argument("--output", type=Path, default=PROJECT_ROOT / "processed_data")
     parser.add_argument("--val-fraction", type=float, default=1 / 3,
                         help="Fraction of recording sessions for validation (default: 1/3).")
     parser.add_argument("--test-fraction", type=float, default=0.0)

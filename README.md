@@ -32,7 +32,7 @@ The recorder writes session metadata, inputs, screenshots, and matching world ob
 
 The submission ZIP includes all 21 automatically collected sessions (about 17 GiB) in `Freeway-Drift/recordings/`. If you obtained the source from Git, copy the recordings into that directory first. The notebook can install missing packages and download the pretrained ImageNet weights on its first run.
 
-Build a linked training dataset from the recordings, then train and evaluate:
+Build a linked training dataset in `processed_data/` from the recordings, then train and evaluate:
 
 ```bash
 uv run --locked --extra pytorch python "CNN Models/process_recordings.py"
