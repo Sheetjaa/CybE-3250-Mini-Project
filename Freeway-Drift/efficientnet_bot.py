@@ -28,7 +28,8 @@ def decode_actions(probabilities, label_names, threshold):
 
 class EfficientNetBot:
     requires_render = True
-    acceleration_scale = 1.5
+    speed_limit_scale = 0.75
+    steering_scale = 0.70
 
     def __init__(self, checkpoint=None, device='auto', threshold=None, threads=4):
         import torch
@@ -76,11 +77,15 @@ class EfficientNetBot:
         """Use the current scene before HUD overlays, paired with its world state."""
         if surface is None:
             raise ValueError('EfficientNetBot requires a rendered scene')
-        image = frame_image(surface)
+        return self.act_image(observation, frame_image(surface))
+
+    def act_image(self, observation, image):
+        """Run inference on an owned snapshot without accessing Pygame surfaces."""
         if self.uses_pixel_boxes:
             observation = dict(observation, world=world_with_pixel_boxes(observation['world'], image.size))
         action = self.predict_image(observation, image)
-        return replace(action, acceleration_scale=self.acceleration_scale) if action.accelerate else action
+        return replace(action, steering=action.steering * self.steering_scale,
+                       speed_limit_scale=self.speed_limit_scale)
 
     def predict_image(self, observation, image):
         """Shared runtime path for game frames and recorded-frame evaluation."""

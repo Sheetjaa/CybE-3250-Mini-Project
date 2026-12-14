@@ -1,5 +1,6 @@
 """Run `python game.py` for manual play or `python game.py --bot` for the bot."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import importlib
 import math
 import secrets
@@ -9,7 +10,7 @@ import sys
 import time
 
 from simulation import Action, DT, MODELS, World
-from recorder import DEFAULT_MAX_RECORD_SECONDS, DrivingRecorder
+from recorder import DEFAULT_MAX_RECORD_SECONDS, DrivingRecorder, frame_image
 
 DRIVE_KEYS = {'w', 'a', 's', 'd', 'up', 'down', 'left', 'right', 'space'}
 
@@ -106,6 +107,11 @@ def run(args):
     paused = detections = False
     reason = 'quit'
 
+    worker = ThreadPoolExecutor(max_workers=1)
+    pending = None
+    held_action = Action()
+    remainder = 0.0
+
     def start_recording():
         rec = DrivingRecorder(args.recordings, world.observe(), args.image_interval,
                              args.max_record_seconds, args.exclude_objects, images_only=renderer is not None)
@@ -133,7 +139,7 @@ def run(args):
         while active and (not args.headless or not args.steps or world.frame < args.steps):
             frame_started = time.monotonic()
             if not args.headless:
-                clock.tick(60)
+                elapsed = clock.tick(60) / 1000
                 for event in pygame.event.get():
                     if event.type == pygame.QUIT:
                         active = False
@@ -160,6 +166,14 @@ def run(args):
                                                source='keyboard', keys_held=sorted(keys))
                         if not down or getattr(event, 'repeat', False):
                             continue
+                        # Discard predictions from before a scene or controller change.
+                        if key in {'escape', 'r', 'n', 'b', 'm', 't', '1', '2', '3'}:
+                            if pending is not None:
+                                pending.cancel()
+                                pending = None
+                            held_action = Action()
+                            remainder = 0.0
+                            elapsed = DT
                         if key == 'escape':
                             paused = not paused
                             keys.clear()
@@ -232,8 +246,22 @@ def run(args):
             observation = world.observe()
             surface = renderer.draw(observation, world.model) if renderer else None
             display_keys = ()
+            steps = 1
             if not paused:
-                if bot:
+                if bot and policy is model_policy and not args.headless:
+                    # Sample only when the worker is free. Never queue a backlog of frames.
+                    if pending is not None and pending.done():
+                        held_action = pending.result()
+                        pending = None
+                    if pending is None:
+                        pending = worker.submit(policy.act_image, observation, frame_image(surface))
+                    action = held_action
+                    # Preserve 60 Hz physics even when rendering misses a frame.
+                    # Bound catch-up after a breakpoint or a stalled window.
+                    remainder += min(elapsed, 0.2)
+                    steps = int(remainder / DT)
+                    remainder -= steps * DT
+                elif bot:
                     action = (policy.act_frame(observation, surface)
                               if getattr(policy, 'requires_render', False) is True else policy.act(observation))
                 else:
@@ -255,7 +283,8 @@ def run(args):
                                  recorder is not None and not recorder.closed, detections, display_keys)
                 pygame.display.flip()
             if not paused:
-                world.step(action)
+                for _ in range(steps):
+                    world.step(action)
             if args.background:
                 time.sleep(max(0, DT-(time.monotonic()-frame_started)))
         reason = 'steps_complete' if args.headless else 'quit'
@@ -270,6 +299,7 @@ def run(args):
             if recorder:
                 recorder.close(reason, world.observe())
         finally:
+            worker.shutdown(wait=True, cancel_futures=True)
             if pygame:
                 pygame.quit()
     p = world.car
