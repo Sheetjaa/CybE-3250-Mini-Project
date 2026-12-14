@@ -1,6 +1,7 @@
-"""Run `python game.py` for manual play or `python game.py --bot` for the bot."""
+"""Run `python game.py` for hybrid driving or `python game.py --manual` to drive yourself."""
 import argparse
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from multiprocessing import get_context
 import importlib
 import math
 import secrets
@@ -38,13 +39,16 @@ def load_policy(spec):
 
 def arguments(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--manual', action='store_true', help='start with keyboard control')
     p.add_argument('--bot', action='store_true', help='start with the policy controlling the car')
-    p.add_argument('--policy', default='bot:BasicBot', help='importable module:ClassName with act(observation)')
+    p.add_argument('--policy', help='importable module:ClassName with act(observation)')
+    p.add_argument('--hybrid', action='store_true', help='switch between EfficientNet and recovery PPO')
+    p.add_argument('--switch-margin', type=float, default=0.08, help='hybrid confidence lead required to switch')
     p.add_argument('--efficientnet', action='store_true', help='drive with the trained EfficientNet model')
     p.add_argument('--checkpoint', type=Path, help='EfficientNet checkpoint (default: latest trained run)')
     p.add_argument('--device', choices=('auto', 'cpu', 'cuda'), default='auto', help='EfficientNet inference device')
     p.add_argument('--threshold', type=float, help='override the checkpoint action probability threshold')
-    p.add_argument('--threads', type=int, default=4, help='PyTorch CPU inference threads')
+    p.add_argument('--threads', type=int, help='CPU inference threads (hybrid: 1, otherwise: 4)')
     p.add_argument('--ppo-model',nargs='?',const='best-gameplay',help='drive with PPO (default checkpoint when enabled: best-gameplay)')
     p.add_argument('--stochastic',action='store_true',help='sample actions from the PPO policy during play')
     p.add_argument('--headless', action='store_true', help='run without a display or real-time throttling')
@@ -67,13 +71,25 @@ def arguments(argv=None):
     p.add_argument('--width', type=int, default=1100)
     p.add_argument('--height', type=int, default=760)
     args = p.parse_args(argv)
-    if args.checkpoint is not None:
+    controller = args.bot or args.background or args.ppo_model or args.efficientnet or args.checkpoint
+    if args.manual and (controller or args.hybrid):
+        p.error('--manual cannot be combined with an automatic driving mode')
+    if not (args.headless or args.manual or controller or args.policy):
+        args.hybrid = True
+    args.policy = args.policy or 'bot:BasicBot'
+    if not 0 <= args.switch_margin <= 1:
+        p.error('switch margin must be between 0 and 1')
+    if args.hybrid and (args.ppo_model or args.stochastic):
+        p.error('--hybrid uses deterministic recovery PPO, omit --ppo-model and --stochastic')
+    if args.checkpoint is not None or args.hybrid:
         args.efficientnet = True
     if args.efficientnet:
         args.bot = True
         args.policy = 'efficientnet_bot:EfficientNetBot'
     if args.threshold is not None and not 0 < args.threshold < 1:
         p.error('threshold must be between 0 and 1')
+    if args.threads is None:
+        args.threads = 1 if args.hybrid else 4
     if args.threads < 1:
         p.error('threads must be positive')
     if args.seed is None:
@@ -100,7 +116,13 @@ def arguments(argv=None):
 def run(args):
     world = World(args.seed, args.car, not args.no_traffic, args.lookahead)
     print(f'City seed: {world.seed}', flush=True)
-    if args.efficientnet:
+    hybrid = None
+    if args.hybrid:
+        from hybrid import Hybrid, predict_cnn, prepare_cnn
+        cnn_settings = (args.checkpoint, args.device, args.threshold, args.threads)
+        policy = hybrid = Hybrid(args.seed, args.switch_margin, args.threads)
+        args.policy = 'hybrid'
+    elif args.efficientnet:
         from efficientnet_bot import EfficientNetBot
         policy = EfficientNetBot(args.checkpoint, args.device, args.threshold, args.threads)
     elif args.ppo_model:
@@ -117,7 +139,10 @@ def run(args):
     paused = detections = False
     reason = 'quit'
 
-    worker = ThreadPoolExecutor(max_workers=1)
+    # Isolate Python-heavy world encoding from the live renderer and PPO.
+    separate_cnn = hybrid is not None and not args.headless
+    worker = (ProcessPoolExecutor(max_workers=1, mp_context=get_context('spawn'))
+              if separate_cnn else ThreadPoolExecutor(max_workers=1))
     pending = None
     held_action = Action()
     remainder = 0.0
@@ -129,6 +154,8 @@ def run(args):
         return rec
 
     try:
+        if separate_cnn:
+            worker.submit(prepare_cnn, cnn_settings).result()
         if not args.headless or args.render or getattr(policy, 'requires_render', False) is True:
             if args.headless:
                 import os
@@ -149,7 +176,7 @@ def run(args):
         while active and (not args.headless or not args.steps or world.frame < args.steps):
             frame_started = time.monotonic()
             if not args.headless:
-                elapsed = clock.tick(60) / 1000
+                elapsed = clock.tick(30 if hybrid and bot else 60) / 1000
                 for event in pygame.event.get():
                     if event.type == pygame.QUIT:
                         active = False
@@ -181,6 +208,8 @@ def run(args):
                             if pending is not None:
                                 pending.cancel()
                                 pending = None
+                            if hybrid:
+                                hybrid.reset()
                             held_action = Action()
                             remainder = 0.0
                             elapsed = DT
@@ -229,7 +258,7 @@ def run(args):
                             bot = True if switching_to_model else not bot
                             if key == 'm':
                                 policy = model_policy
-                                args.policy = 'efficientnet_bot:EfficientNetBot'
+                                args.policy = 'hybrid' if hybrid else 'efficientnet_bot:EfficientNetBot'
                             keys.clear()
                             print(f'Control: {args.policy if bot else "manual"}', flush=True)
                             if recorder:
@@ -261,33 +290,46 @@ def run(args):
                 if bot and policy is model_policy and not args.headless:
                     # Sample only when the worker is free. Never queue a backlog of frames.
                     if pending is not None and pending.done():
-                        held_action = pending.result()
+                        if hybrid:
+                            hybrid.cnn_result = pending.result()
+                        else:
+                            held_action = pending.result()
                         pending = None
                     if pending is None:
-                        pending = worker.submit(policy.act_image, observation, frame_image(surface))
+                        image = frame_image(surface)
+                        if hybrid:
+                            pending = worker.submit(predict_cnn, cnn_settings, observation, image)
+                        else:
+                            pending = worker.submit(policy.act_image, observation, image)
                     action = held_action
                     # Preserve 60 Hz physics even when rendering misses a frame.
                     # Bound catch-up after a breakpoint or a stalled window.
                     remainder += min(elapsed, 0.2)
                     steps = int(remainder / DT)
                     remainder -= steps * DT
+                elif bot and hybrid:
+                    hybrid.cnn_result = predict_cnn(cnn_settings, observation, frame_image(surface))
                 elif bot:
                     action = (policy.act_frame(observation, surface)
                               if getattr(policy, 'requires_render', False) is True else policy.act(observation))
                 else:
                     action = manual_action(keys)
+                if bot and hybrid:
+                    action = hybrid.choose(observation)
                 if not isinstance(action, Action):
                     raise TypeError('policy.act must return simulation.Action')
                 if bot or screen is not None:
                     display_keys = action_keys(action)
                 if recorder:
                     recorder.capture(observation, action, surface, display_keys if bot else keys,
-                                     args.policy if bot else 'manual')
+                                     f'hybrid:{hybrid.active}' if bot and hybrid else args.policy if bot else 'manual')
             if screen is not None:
                 screen.blit(surface, (0, 0))
-                renderer.controller_name = 'MODEL' if policy is model_policy else 'BOT'
+                renderer.hybrid = hybrid
+                renderer.controller_name = (f'HYBRID / {hybrid.active}' if hybrid else
+                                            'MODEL' if policy is model_policy else 'BOT')
                 renderer.model_probabilities = (getattr(model_policy, 'probabilities', {})
-                                                if policy is model_policy else {})
+                                                if policy is model_policy and not hybrid else {})
                 renderer.model_thresholds = getattr(model_policy, 'threshold', 0.5)
                 renderer.overlay(screen, observation, bot, paused,
                                  recorder is not None and not recorder.closed, detections, display_keys)

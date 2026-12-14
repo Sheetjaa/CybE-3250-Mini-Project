@@ -2,7 +2,7 @@
 
 The native Python version runs with Pygame. Simulation, rendering, recording,
 and policy code live in separate files. Run the desktop application with
-`python game.py`.
+`python game.py` for hybrid driving or `python game.py --manual` for keyboard control.
 
 ## Run
 
@@ -16,7 +16,7 @@ Follow the [project setup instructions](../README.md) to install dependencies an
 | N | Generate a new city; close the active recording |
 | Escape | Pause/resume; pausing closes the active recording |
 | B | Toggle the current controller |
-| M | Load trained EfficientNet and toggle model/manual control |
+| M | Toggle hybrid and manual control on a default launch |
 | F9 | Start/stop recording |
 | T | Toggle traffic |
 | G | Toggle local occupancy zones |
@@ -120,6 +120,40 @@ approximate full volumes and are not occlusion-aware. State-only headless runs
 have no image boxes or viewport. Frame state and pixels are captured together
 before stepping the simulation. A normal exit finalizes streams and metadata;
 force-killing the process can leave the final gzip block incomplete.
+
+## Hybrid driving
+
+From the repository root, start both controllers with the following command.
+
+```bash
+.venv/bin/python Freeway-Drift/game.py
+```
+
+The game starts with recovery PPO (`rl/models/ppo/recovery.pt`) driving while
+EfficientNet loads its first prediction. Use `--checkpoint PATH` to pick a CNN
+instead of the latest trained run. Press **M** to toggle manual and hybrid driving.
+The HUD highlights the driver in green and shows both confidence scores.
+The switch counter and last handoff stay visible, including the simulation
+time and reason. "CNN delayed" means the latest prediction is too old for
+a handoff, even if the CNN score is higher.
+
+PPO's nine action probabilities are summed by control to get four press scores.
+For each model, the displayed confidence averages the distance of those four
+scores from their decision thresholds, scaled to the available range on each
+side. PPO uses 0.5 for scoring and still executes its highest-probability joint
+action. The CNN uses its live thresholds. These scores measure decisiveness.
+They cannot predict which controller will drive better.
+
+A challenger needs an eight percentage point lead by default. Set
+`--switch-margin 0.15` to require a 15-point lead. Each switch has a short hold.
+A CNN handoff requires a prediction at most 0.25 seconds old.
+The hold lasts half a simulated second unless the CNN prediction is over half a second old.
+In that case the HUD shows -- for the CNN and PPO immediately takes over.
+
+Windowed hybrid play targets 30 rendered frames and 60 physics steps per second
+with CNN inference in a separate process. Hybrid mode defaults to one CPU
+inference thread. Override it with `--threads`. Headless play waits for a CNN
+prediction each step, so the timing of switches can differ.
 
 ## Recorded controls and model playback
 

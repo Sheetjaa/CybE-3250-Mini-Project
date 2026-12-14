@@ -299,6 +299,20 @@ class Renderer:
             if previous is None or previous[0] != line:
                 self._hud[i] = (line, self.font.render(line, True, '#f5f3e9', '#273e36'))
             screen.blit(self._hud[i][1], (16, 16+i*25))
+        hybrid = getattr(self, 'hybrid', None)
+        if bot and hybrid:
+            for i, (name, score) in enumerate(hybrid.scores.items()):
+                active = name == hybrid.active
+                value = '--' if score is None else f'{score:.0%}'
+                label = f'{name} {value}' + ('  DRIVING' if active else '')
+                color = '#60e9b0' if active else '#e6ede9'
+                screen.blit(self.font.render(label, True, color, '#162b26'), (16 + i*184, 116))
+            status = f'Switches: {hybrid.switches}   {hybrid.status}'
+            screen.blit(self.font.render(status, True, '#ffffff', '#162b26'), (16, 141))
+            if hybrid.notice:
+                recent = observation['simulation_time_s'] - hybrid.switched_at < 1.5
+                color = '#ffd36a' if recent else '#e6ede9'
+                screen.blit(self.font.render(f'Last switch: {hybrid.notice}', True, color, '#162b26'), (16, 166))
         probabilities = getattr(self, 'model_probabilities', {})
         if bot and isinstance(probabilities, dict) and probabilities:
             thresholds = self.model_thresholds

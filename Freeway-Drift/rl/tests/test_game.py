@@ -318,11 +318,19 @@ class BackgroundTests(unittest.TestCase):
         self.assertEqual(arguments(['--background', '--steps', '3']).steps, 3)
         self.assertEqual(arguments(['--seed', '1234']).seed, 1234)
 
+    def test_desktop_defaults_to_hybrid(self):
+        for flags in ([], ['--seed', '8224'], ['--record']):
+            args = arguments(flags)
+            self.assertTrue(args.hybrid and args.bot)
+        self.assertFalse(arguments(['--manual']).bot)
+        for flag in ('--efficientnet', '--ppo-model', '--bot', '--headless', '--background'):
+            self.assertFalse(arguments([flag]).hybrid)
+
     def test_new_city_closes_recording_and_updates_rendered_seed(self):
         os.environ.setdefault('SDL_VIDEODRIVER', 'dummy')
         import pygame
         with tempfile.TemporaryDirectory() as tmp:
-            args = arguments(['--seed', '1234', '--record', '--recordings', tmp,
+            args = arguments(['--manual', '--seed', '1234', '--record', '--recordings', tmp,
                               '--width', '320', '--height', '240'])
             events = [[], [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_n)],
                       [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_F9)],
@@ -342,7 +350,7 @@ class BackgroundTests(unittest.TestCase):
         for bot in [False, True]:
             with self.subTest(bot=bot), tempfile.TemporaryDirectory() as tmp:
                 args = arguments(['--record', '--recordings', tmp, '--width', '320',
-                                  '--height', '240', '--image-interval', '0'] + (['--bot'] if bot else []))
+                                  '--height', '240', '--image-interval', '0'] + (['--bot'] if bot else ['--manual']))
                 events = [
                     [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_w)],
                     [pygame.event.Event(pygame.WINDOWFOCUSLOST)],

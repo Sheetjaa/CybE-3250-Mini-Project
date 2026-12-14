@@ -175,9 +175,9 @@ class PPO:
 class GamePolicy:
     """Use a shared PPO checkpoint in the original game and keep the original recorder."""
 
-    def __init__(self,path,stochastic,seed):
+    def __init__(self,path,stochastic,seed, *, threads=1):
         from .trainer import agent_from_checkpoint,read_checkpoint,PPO_FORMAT
-        torch.set_num_threads(1)
+        torch.set_num_threads(threads)
         data=read_checkpoint(path)
         if data['format']!=PPO_FORMAT:
             raise ValueError('--ppo-model requires a PPO checkpoint')
@@ -200,6 +200,7 @@ class GamePolicy:
                       for o in observation['world']['objects'] if o['type']=='traffic' and o.get('active'))
             features=encode_observation(observation['car'],origin,roads,danger,vehicles=vehicles)
             features+=(0.,)*max(0,len(self.policy.scales)-len(features))
-            self.action,_=self.policy.choose(features,stochastic=self.stochastic,rng=self.rng)
+            self.action,info=self.policy.choose(features,stochastic=self.stochastic,rng=self.rng)
+            self.probabilities=info['probabilities']
             self.key,self.last=key,frame
         return ACTIONS[self.action]
