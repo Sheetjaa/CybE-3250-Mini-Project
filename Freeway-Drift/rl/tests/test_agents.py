@@ -11,7 +11,7 @@ from rl.evaluation import rollout
 from rl.scenarios import LEGACY_TEST_CITIES, NEW_TEST_CITIES, TRAIN_CITIES, VALID_CITIES, suite
 from rl.trainer import (CONFIG, PPO_CONFIG, agent_from_checkpoint, checkpoint, load_run_config,
                         GAMEPLAY_GATES, obstacle_improving, ppo_gameplay_score, ppo_promotion,
-                        ppo_score, read_checkpoint, recovery_refinement_rank)
+                        ppo_score, model_path, read_checkpoint, recovery_refinement_rank)
 from rl.ppo import PPO, advantages
 
 
@@ -196,10 +196,14 @@ class AgentTests(unittest.TestCase):
         for changes in (dict(with_encounter=.3),dict(local_rate=.5),dict(genuine_passes=1)):
             self.assertFalse(obstacle_improving([first,first,{'diagnostic':{'summary':dict(better,**changes)}}]))
 
-    def test_legacy_resume_and_focused_prefix(self):
+    def test_legacy_resume(self):
+        if not model_path('renewable-resume').is_file():
+            self.skipTest('Requires the external renewable-resume training archive')
         cfg=load_run_config(CONFIG,1)
         recovery=agent_from_checkpoint(read_checkpoint('renewable-resume'),cfg,resume=True)
         self.assertEqual((recovery.decisions,recovery.updates,len(recovery.memory)),(20000,4873,20000))
+
+    def test_focused_prefix(self):
         long=load_run_config(CONFIG,2)
         short=load_run_config(CONFIG,2,'focused')
         bonus=load_run_config(CONFIG,2,'focused-bonus')

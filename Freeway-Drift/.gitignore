@@ -8,3 +8,4 @@ rl/models/**/*.pt
 !rl/models/ppo/refined-gameplay.pt
 !rl/models/ppo/recovery.pt
 !rl/models/ppo/recovery-refined.pt
+!rl/models/dqn/renewable.pt
