@@ -1,1 +1,8 @@
 recordings/
+experiments/*/
+!experiments/gallery/
+models/**/*.pt
+!models/ppo/final-gameplay.pt
+!models/ppo/best-gameplay.pt
+!models/ppo/best-curriculum.pt
+!models/ppo/refined-gameplay.pt

@@ -14,9 +14,9 @@ def main():
         parser.error('frames must be positive; minimum size is 320 x 240')
     os.environ.setdefault('SDL_VIDEODRIVER', 'dummy')
     import pygame
-    from bot import BasicBot
-    from renderer import Renderer
-    from simulation import World
+    from game.bot import BasicBot
+    from game.renderer import Renderer
+    from game.simulation import World
 
     pygame.font.init()
     try:

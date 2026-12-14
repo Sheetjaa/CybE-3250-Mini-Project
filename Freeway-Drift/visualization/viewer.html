@@ -1,0 +1,287 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<title>Freeway Drift · Survival lab</title>
+<style>
+body{margin:0;background:#101918;color:#eef5f1;font:15px system-ui}
+main{max-width:1420px;margin:auto;padding:24px}h1,h2{margin:0 0 12px}
+p{color:#a7c0b6}section,details{background:#1a2925;border:1px solid #344b42;border-radius:10px;padding:14px;margin:12px 0}
+select,button,input{background:#243b33;color:#fff;border:1px solid #49675c;border-radius:6px;padding:8px;margin:4px;font:inherit}
+canvas{width:100%;display:block;background:#43564a;border-radius:8px}input[type=range]{width:95%;accent-color:#7bedb5;padding:0}
+pre{white-space:pre-wrap;word-wrap:break-word;font:13px ui-monospace,monospace;color:#e2f3e9}
+#meta{white-space:pre-wrap}.controls{display:flex;flex-wrap:wrap;align-items:center;gap:4px}summary{cursor:pointer;color:#91e5b4}
+#live{font:14px ui-monospace,monospace;white-space:pre-wrap}.hint{font-size:13px;color:#b0c5be}
+</style>
+<main>
+<h1>Freeway Drift · Survival lab</h1>
+<section><label>Run <select id="run"></select></label><div id="live">Waiting for telemetry</div></section>
+<section>
+<div class="controls"><label>Filter <select id="filter"><option value="">All retained</option><option>timeout</option><option>collision</option><option value="vehicle">Vehicle collision</option><option value="traffic_encounters">Closing traffic conflict</option><option value="traffic_avoided">Traffic avoidance</option><option value="traffic_detours">Traffic detour</option><option value="genuine_passes">Genuine obstacle pass</option><option value="encounters">Vehicle encounter (legacy)</option><option value="successful_pass">Successful pass</option><option value="failed_pass">Failed pass</option><option value="passes">Physical pass (legacy)</option><option value="active_pass">Active pass</option><option value="active_detour">Successful detour</option><option value="passive">Passive avoidance</option><option value="local">Repetitive local movement</option><option>parking</option><option value="parked_or_stationary">Long stop</option><option value="late_creep">Late local movement</option><option>stationary</option><option>repetitive</option><option>circle</option><option value="reverse">Reverse maneuver</option><option value="stuck">Detected obstruction</option><option value="recovered">Recovered</option><option value="failed_recovery">Failed recovery diagnostic</option></select></label>
+<label>Episode A <select id="a"></select></label><label>Episode B <select id="b"></select></label></div>
+<div class="controls"><button id="play">Play</button><button id="restart">Rewind</button><button id="back">−1 frame</button><button id="one">+1 frame</button><button id="decision">+1 decision</button>
+<label>Speed <select id="speed"><option>.25</option><option>.5</option><option selected>1</option><option>2</option><option>4</option><option>8</option></select></label></div>
+<canvas id="canvas" width="1200" height="540"></canvas><input id="seek" type="range" min="0" value="0" aria-label="Episode frame">
+<div id="meta"></div><p class="hint">Cyan rays show the road. Red rays show buildings and world bounds. Parked vehicles are amber and moving vehicles are green. Dashed lines show the two vehicle sensors. The white arrow shows heading and the gold line shows the recorded path.</p>
+<details open><summary>Decision inspection · Policy outputs, features and rewards</summary><pre id="inspect"></pre></details>
+</section></main>
+<script>
+const el=id=>document.getElementById(id), ctx=el('canvas').getContext('2d');
+const names=['accelerate left','accelerate straight','accelerate right','coast left','coast straight','coast right','brake/reverse left','brake/reverse straight','brake/reverse right'];
+let index={},active=[null,null],clips=[null,null],maps={},frame=0,playing=false,last=performance.now(),lastText=-1,requestVersion=0;
+const get=async(path,params={})=>{const r=await fetch(path+'?'+new URLSearchParams(params));if(!r.ok)throw Error(await r.text());return r.json()};
+const fixed=(n,p=2)=>Number.isFinite(n)?n.toFixed(p):'—';
+const percent=n=>fixed(n*100,1)+'%';
+const requested=new URLSearchParams(location.search);
+function updateLive(){
+ const s=index.live;
+ if(!s){el('live').textContent='Waiting for training telemetry';return}
+ const r=s.recent||{}, v=s.validation?.summary||{};
+ el('live').textContent=[
+  (s.phase||'training')+(s.arm?'  |  arm '+s.arm:'')+'  |  episode '+s.episode+'  |  city '+(s.spawn?.seed??'—')+
+  (s.obstacle_group?'  |  '+s.obstacle_group+'  |  parked '+s.parked_count:'')+
+  (s.difficulty?'  |  '+s.difficulty:'')+(s.horizon_seconds?'  |  '+s.horizon_seconds+'s horizon':''),
+  'decisions '+s.decisions+'/'+s.decision_budget+'  |  physics frames '+s.physics_frames+'  |  Adam updates '+s.optimizer_updates,
+  'current reward '+fixed(s.episode_return)+'  |  recent mean reward '+fixed(r.mean_return)+'  |  components '+JSON.stringify(s.components||{}),
+  ...(s.algo==='ppo'?[
+   'PPO Stage '+s.stage+'  |  learning rate '+s.lr+'  |  rollout '+s.rollout+'/'+s.rollout_capacity,
+   'Policy loss '+fixed(s.ppo.policy_loss,4)+'  |  value loss '+fixed(s.ppo.value_loss,4)+'  |  entropy '+fixed(s.ppo.entropy,4)+'  |  KL '+fixed(s.ppo.approx_kl,4)+'  |  clipped '+percent(s.ppo.clip_fraction)+'  |  gradient norm '+fixed(s.ppo.gradient_norm,4)+'  |  critic explained variance '+fixed(s.ppo.explained_variance,3),
+   ...(s.training_mix?['Mix · episodes / decisions  |  '+Object.entries(s.training_mix).map(([mode,v])=>mode+' '+v.episodes+' / '+v.decisions).join('  |  ')]:[]),
+   'Validation gates '+Object.entries(s.validation?.gates||{}).map(([k,v])=>k+(v?' ✓':' ×')).join('  ')
+  ]:['ε '+fixed(s.epsilon,3)+'  |  learning rate '+s.lr+'  |  TD loss '+fixed(s.loss,6)+'  |  Q mean/max '+(s.q||[]).map(n=>fixed(n,3)).join('/')]),
+  ...(s.diagnostic?[
+   'Training parked density '+s.parked_density+'  |  single-car diagnostics '+s.diagnostic.traffic_avoided+'/'+s.diagnostic.traffic_encounters+' cleared  |  '+s.diagnostic.genuine_passes+' genuine passes',
+   'Median control response '+fixed(s.diagnostic.reaction_distance,1)+' units  |  TTC estimate '+fixed(s.diagnostic.reaction_ttc,2)+'s  |  '+s.diagnostic.reaction_count+' recorded responses'
+  ]:[]),
+  ...(s.focus_recent?[
+   'replay '+s.replay+'/'+s.replay_capacity+'  |  recent attempts '+s.focus_recent.attempts+'  |  confirmed passes '+s.focus_recent.passes+'  |  collisions '+s.focus_recent.collisions,
+   'Recent median duration '+fixed(s.focus_recent.median_seconds)+'s  |  average movement '+percent(s.focus_recent.mean_moving)+'  |  long stops '+s.focus_recent.parking
+  ]:[(s.algo==='ppo'?'':'replay '+s.replay+'/'+s.replay_capacity+'  |  ')+'recent mean survival '+fixed(r.mean_survival)+'s  |  moving '+percent(r.median_moving)+'  |  collision '+percent(r.collision_rate)]),
+  ...(s.focus_validation?['Greedy validation '+s.focus_validation.passes+'/'+s.focus_validation.blocked+' confirmed passes  |  '+s.focus_validation.collisions+' collisions  |  '+s.focus_validation.attempts+' attempts'] : []),
+  'best '+(s.best||'—')+'  |  '+(v.success_rate===undefined
+   ?'latest survival '+percent(v.survival_rate)+'  |  median distance '+fixed(v.median_distance)
+   :'resolved '+percent(v.success_rate)+'  |  collisions '+percent(v.collision_rate)+'  |  unresolved '+percent(v.timeout_rate)),
+  ...(s.validation?.blocked ? ['Blocked validation: encounters '+percent(s.validation.blocked.encounter_rate)+'  |  clean passes '+percent(s.validation.blocked.pass_given_encounter)+' of encounters  |  vehicle collisions '+s.validation.blocked.vehicle_collisions] : []),
+  ...(s.validation?.blocked?.behavior_counts ? ['Blocked outcomes '+JSON.stringify(s.validation.blocked.behavior_counts)+'  |  active avoidance '+percent(s.validation.blocked.active_avoidance_rate)] : []),
+  ...(s.validation?.blocked?.genuine_passes===undefined?[]:['Confirmed passes '+s.validation.blocked.genuine_passes+'/'+s.validation.blocked.attempted_encounters+' approaches  |  recent training '+(r.genuine_passes??'—')+' confirmed passes']),
+  ...(v.median_latter_moving===undefined ? [] : ['Greedy latter-half movement '+percent(v.median_latter_moving)+'  |  late local movement '+percent(v.late_creep_rate)])
+ ].join('\n')
+}
+function heldRows(result){
+ if(!result||typeof result!=='object')return [];
+ if(Array.isArray(result.cases))return result.cases;
+ return Object.values(result).flatMap(heldRows);
+}
+function options(){
+ const filter=el('filter').value;
+ const results=[...(index.progress?.training||[]),...(index.progress?.validation||[]).flatMap(r=>[...(r.cases||[]),...(r.diagnostic?.cases||[])]),
+ ...heldRows(index.held_out),...heldRows(index.retention),...heldRows(index.slot_counterfactual),...(index.audited_collisions||[])];
+ const lookup=Object.fromEntries(results.flatMap(row=>[row.recording,row.first_copy].filter(Boolean).map(key=>[key,row])));
+ let ids=index.recordings||[];
+ if(filter)ids=ids.filter(k=>filter==='vehicle'?lookup[k]?.collision_kind?.includes('vehicle'):
+  filter==='reverse'?lookup[k]?.motion_analysis?.reverse_maneuvers:
+  filter==='stuck'?lookup[k]?.motion_analysis?.stuck_events:
+  filter==='recovered'?lookup[k]?.motion_analysis?.stuck_recovered:
+  filter==='failed_recovery'?lookup[k]?.outcome==='recovery diagnostic'&&!lookup[k]?.recovered:
+  filter==='local'&&lookup[k]?.late_revisit_fraction>=.55||lookup[k]?.[filter]||lookup[k]?.outcome===filter||lookup[k]?.behavior===filter);
+ for(const id of ['a','b']){
+  const select=el(id),old=select.value;
+  select.replaceChildren(new Option('Choose episode',''));
+  for(const key of ids){
+   const s=lookup[key];
+   select.add(new Option(key+(s?' · '+(s.behavior||s.outcome)+' · '+fixed(s.seconds,1)+'s':''),key));
+  }
+  if(ids.includes(old))select.value=old;
+ }
+}
+async function choose(){
+ const generation=++requestVersion;
+ const ids=[el('a').value,el('b').value];
+ const loaded=await Promise.all(ids.map(async(id,i)=>{
+  if(!id)return null;
+  if(active[i]===id&&clips[i])return clips[i];
+  const e=await get('/episode',{run:el('run').value,id});
+  const seed=e.spawn.seed;
+  if(!maps[seed])maps[seed]=await get('/map',{run:el('run').value,seed});
+  return e;
+ }));
+ if(generation!==requestVersion)return;
+ clips=loaded;active=ids;frame=0;lastText=-1;playing=clips.some(Boolean);el('play').textContent=playing?'Pause':'Play';
+}
+function draw(e,side,label){
+ const left=side*600;
+ ctx.save();ctx.beginPath();ctx.rect(left,0,600,540);ctx.clip();
+ ctx.fillStyle='#718979';ctx.fillRect(left,0,600,540);
+ if(!e){ctx.fillStyle='white';ctx.fillText('Select a retained episode',left+20,30);ctx.restore();return null}
+ const i=Math.min(Math.floor(frame),e.frames.length-1),f=e.frames[i];
+ const [x,y,a,vx,vy,steer,hit,onroad]=f,k=1.45,X=p=>left+300+(p-x)*k,Y=p=>270+(p-y)*k;
+ const map=maps[e.spawn.seed];
+ for(const [arr,color] of [[map.roads,'#42575c'],[map.buildings,'#a29b88']]){
+  ctx.fillStyle=color;
+  for(const r of arr){
+   if(Math.abs(r.x+r.length/2-x)>230+r.length/2||Math.abs(r.y+r.width/2-y)>230+r.width/2)continue;
+   ctx.fillRect(X(r.x),Y(r.y),r.length*k,r.width*k);
+  }
+ }
+ const traffic=e.traffic?.findLast(([at])=>at<=i)?.[1]||[];
+ const cars=[...(e.parked||[]),...traffic.filter(([id])=>id.startsWith('traffic_'))
+     .map(([,x,y,a])=>({x,y,a,moving:true}))];
+ for(const car of cars){
+  ctx.save();ctx.translate(X(car.x),Y(car.y));ctx.rotate(car.a);
+  ctx.fillStyle=car.moving?'#b9d686':'#d79745';ctx.fillRect(-16*k,-9*k,32*k,18*k);
+  ctx.strokeStyle='#ffe2ac';ctx.strokeRect(-16*k,-9*k,32*k,18*k);ctx.restore();
+ }
+ ctx.strokeStyle='#f4d27e';ctx.lineWidth=2;ctx.beginPath();
+ for(let j=0;j<=i;j+=3){const q=e.frames[j];j?ctx.lineTo(X(q[0]),Y(q[1])):ctx.moveTo(X(q[0]),Y(q[1]))}
+ ctx.stroke();
+ const d=e.decisions.findLast(row=>row.frame<=i)||e.decisions[0];
+ const detector=e.frames[d.frame];
+ for(let j=0;j<12;j++){
+  const angle=detector[2]+j*Math.PI/6, road=Math.abs(d.observation[3+j]),obs=d.observation[15+j];
+  for(const [dist,color] of [[road,'#80ead6'],[obs,'#ff777c']]){
+   const endX=X(detector[0]+Math.cos(angle)*dist),endY=Y(detector[1]+Math.sin(angle)*dist);
+   ctx.strokeStyle=color;ctx.globalAlpha=.55;ctx.lineWidth=1;
+   ctx.beginPath();ctx.moveTo(X(detector[0]),Y(detector[1]));ctx.lineTo(endX,endY);ctx.stroke();
+   if(dist<144){ctx.fillStyle=color;ctx.beginPath();ctx.arc(endX,endY,2.5,0,Math.PI*2);ctx.fill()}
+  }
+ }
+ ctx.globalAlpha=1;
+ for(let slot=0;slot<2;slot++){
+  const [present,fwd,right]=d.observation.slice(27+5*slot,30+5*slot);
+  if(!present)continue;
+  const c=Math.cos(detector[2]),s=Math.sin(detector[2]);
+  const tx=X(detector[0]+fwd*c-right*s),ty=Y(detector[1]+fwd*s+right*c);
+  ctx.strokeStyle=ctx.fillStyle=slot?'#ffbeeb':'#fff0a5';ctx.setLineDash([5,4]);ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(X(detector[0]),Y(detector[1]));ctx.lineTo(tx,ty);ctx.stroke();
+  ctx.setLineDash([]);ctx.fillText('Slot '+slot,tx+5,ty-8);
+ }
+ ctx.save();ctx.translate(X(x),Y(y));ctx.rotate(a);
+ ctx.fillStyle=hit?'#ff4247':onroad?'#186ed6':'#c68139';ctx.fillRect(-16.5*k,-8.5*k,33*k,17*k);
+ ctx.strokeStyle='white';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(30*k,0);
+ ctx.lineTo(23*k,-5*k);ctx.moveTo(30*k,0);ctx.lineTo(23*k,5*k);ctx.stroke();ctx.restore();
+ ctx.fillStyle='#10221d';ctx.fillRect(left,0,600,30);ctx.fillRect(left,505,600,35);
+ ctx.fillStyle='white';ctx.font='14px system-ui';
+ ctx.fillText(label+' · city '+e.spawn.seed+' · '+(e.summary.obstacle_group||e.summary.outcome),left+10,20);
+ ctx.fillText('Frame '+i+' · speed '+fixed(Math.hypot(vx,vy),1)+' · heading '+fixed(a*180/Math.PI,1)+'° · '+names[d.action],left+10,528);
+ ctx.restore();
+ return {d,i,e};
+}
+function text(selected,label){
+ if(!selected)return '';
+ const {d,e,i}=selected;
+ const cfg=index.configuration.observation;
+ const rel=(d.observation||[]).slice(27,37);
+ const estimates=[];
+ const vehicles=[0,1].filter(slot=>rel[slot*5]>0).map(slot=>{
+  const [present,fwd,right,dvf,dvr]=rel.slice(slot*5,slot*5+5);
+  const speed2=dvf*dvf+dvr*dvr;
+  const t=speed2>25?-(fwd*dvf+right*dvr)/speed2:-1;
+  if(t>0&&t<=2&&Math.hypot(fwd+t*dvf,right+t*dvr)<28){
+   estimates.push({slot,distance:Math.hypot(fwd,right),ttc:t});
+  }
+  return 'Slot '+slot+' · position '+fixed(fwd,1)+' forward, '+fixed(right,1)+' right · relative speed '+fixed(dvf,1)+' forward, '+fixed(dvr,1)+' right';
+ }).join('\n');
+ const risk=d.obstacle_risk||estimates.sort((a,b)=>a.ttc-b.ttc)[0];
+ const [, ,heading,vx,vy]=e.frames[i];
+ const signed=vx*Math.cos(heading)+vy*Math.sin(heading);
+ const motion=signed < -5?'reverse':signed >= 5?'forward':Math.hypot(vx,vy)<5?'stationary':'lateral movement';
+ const behavior=e.motion_analysis;
+ const motionDetail=behavior?'\nReverse maneuvers '+behavior.reverse.filter(r=>r.start<=i).length+' / '+behavior.reverse.length+
+     '\nRecovery attempts '+behavior.stuck.filter(r=>r.trigger<=i).length+' / '+behavior.stuck.length+
+     behavior.stuck.map(event=>'\n'+event.cause+' at '+fixed(event.trigger/60,2)+'s · '+
+       (i<event.trigger?'pending':event.end!==null&&i>=event.end?'escaped in '+fixed(event.duration,2)+'s':
+        i===e.frames.length-1?(event.censored_by_contact?'observation ended at contact':'escape criterion unmet'):'recovering for '+fixed((i-event.trigger)/60,2)+'s')+
+       (event.became_stuck_again?' · later obstruction':'' )).join(''):'';
+ const contacts=(e.contact_audit||[]).map(hit=>
+  hit.vehicle+' at '+fixed(hit.frame/60,2)+'s · slot near impact '+(hit.visible_on_last_decision?'yes':'no')+
+  ' · continuously visible '+fixed(hit.continuously_visible_seconds,2)+'s'+
+  (hit.blocked_by_vehicle?' · traffic blocked by '+hit.blocked_by_vehicle:'')).join('\n');
+ return label+' · frame '+i+' · '+(e.summary.outcome)+' · '+names[d.action]+' · '+(d.inference||(d.exploratory?'exploration':'greedy'))+
+ '\nReward '+fixed(d.reward,4)+' · return '+fixed(d.cumulative,3)+(d.probabilities?' · critic value '+fixed(d.critic_value,4):' · ε '+fixed(d.epsilon,3))+
+ '\nAlive '+fixed(d.survival)+'s · speed '+fixed(Math.hypot(e.frames[i][3],e.frames[i][4]),1)+' · stopped '+fixed(d.stationary)+'s · distance '+fixed(d.distance,1)+
+ '\nSigned forward velocity '+fixed(signed,2)+' units/s · '+motion+motionDetail+
+ (e.summary.approach?'\nPost-contact setup · '+e.summary.behavior+' · contact after '+fixed(e.summary.approach.frames/60,2)+'s of approach':'')+
+ (vehicles?'\n'+vehicles:'')+
+ (risk?'\nClosing risk · slot '+risk.slot+' · '+fixed(risk.distance,1)+' units · estimated TTC '+fixed(risk.ttc)+'s at constant velocity':'')+
+ (contacts?'\nTraffic contact audit\n'+contacts:'')+
+ (d.focus_phase===null||d.focus_phase===undefined?'':'\nFocused task · '+(['detour recovery','approach','pass recovery'][d.focus_phase+1])+' · time left '+percent(d.observation[37])+' · confirmation '+percent(d.observation[39]))+
+ '\nComponents '+JSON.stringify(d.components)+'\nFlags: parking '+e.summary.parking+', repetitive '+e.summary.repetitive+', circles '+e.summary.circle+
+ (e.parked===undefined?'':'\nParked cars '+e.parked.length+' · encounters '+e.summary.encounters+' · passes '+e.summary.passes+' · detours '+e.summary.detours+' · minimum clearance '+fixed(e.summary.minimum_vehicle_clearance)+' · collision '+(e.summary.collision_kind||'none'))+
+ (e.summary.behavior?'\nOutcome '+e.summary.behavior+' · qualified alternate road at '+(e.summary.alternate_road_frame===null?'—':fixed(e.summary.alternate_road_frame/60)+'s'):'')+
+ (e.approach?'\nDifficulty '+e.approach.stage+' · start speed '+fixed(e.approach.speed)+' · obstacle lateral offset '+fixed(e.approach.offset)+
+ '\nConfirmed pass '+(e.summary.successful_pass?fixed(e.summary.pass_confirmed_frame/60)+'s':'—')+' · failed attempt '+e.summary.failed_pass+
+ (e.focus_arm?' · event '+(d.event||'—')+' · terminal '+d.terminated+' · truncated '+d.truncated:''):'')+
+ (e.summary.latter_moving===undefined?'':'\nLatter-half movement '+percent(e.summary.latter_moving)+' · distance across late path '+fixed(e.summary.latter_extent,1)+' · longest stop '+fixed(e.summary.stationary_seconds)+'s')+
+ (d.probabilities?'\nAction probability / actor logit\n'+d.probabilities.map((p,i)=>names[i]+': '+percent(p)+' / '+fixed(d.logits[i],3)+(i===d.action?' ← selected':'')).join('\n')+
+ '\nClosing conflicts '+e.summary.traffic_encounters+' · confirmed recoveries '+e.summary.traffic_avoided+
+ ' · detours '+(e.summary.traffic_detours??'—')+' · genuine passes '+(e.summary.genuine_passes??'—')+
+ ' · moving overtakes '+(e.summary.moving_overtakes??'—')+' · brake and resume '+(e.summary.brake_recoveries??'—')+
+ ' · terminal '+d.terminated+' · truncated '+d.truncated+' · event '+(d.event||'—')
+ :'\nQ: '+(d.q_values||[]).map((q,i)=>i+': '+fixed(q,3)).join('   '))+
+ '\nFeatures (raw / normalized)\n'+d.observation.map((v,i)=>cfg.names[i]+': '+fixed(v,2)+' / '+fixed(v/cfg.scales[i],3)).join('\n');
+}
+function tick(now){
+ const max=Math.max(0,...clips.filter(Boolean).map(e=>e.frames.length-1));
+ if(playing)frame=Math.min(max,frame+(now-last)*.06*Number(el('speed').value));
+ last=now;
+ const a=draw(clips[0],0,active[0]),b=draw(clips[1],1,active[1]);
+ const i=Math.floor(frame);el('seek').max=max; el('seek').value=i;
+ el('meta').textContent=fixed(frame/60)+' seconds · '+(playing&&i<max?'playing':'paused / complete');
+ if(i!==lastText){el('inspect').textContent=text(a,'A')+'\n\n'+text(b,'B');lastText=i}
+ requestAnimationFrame(tick)
+}
+async function refresh(reset=false){
+ if(!el('run').value)return;
+ index=await get('/index',{run:el('run').value});updateLive();options();
+ if(reset&&index.recordings?.length){
+  active=[null,null];clips=[null,null];el('a').value=index.recordings.find(k=>k.startsWith('decision-000000'))||index.recordings[0];
+  const bestRecord=index.progress?.best;
+  const best=(typeof bestRecord==='string'?bestRecord:bestRecord?.file)?.replace('best-', 'decision-').replace(/\.pt$/,'');
+  el('b').value=index.recordings.find(k=>k===best+'-00')||index.recordings.find(k=>k.startsWith('test-best'))||'';
+  const bestRows=index.held_out?.best?.cases||[];
+  const controlRows=index.held_out?.['control-best']?.cases||[];
+  const paired=bestRows.find((r,i)=>(r.active_pass||r.active_detour)&&controlRows[i]?.behavior==='passive')||
+   bestRows.find(r=>r.active_pass||r.active_detour)||
+   bestRows.find((r,i)=>r.obstacle_group!=='clear'&&controlRows[i]?.behavior==='passive')||
+   bestRows.find(r=>r.obstacle_group!=='clear');
+  if(index.configuration?.arm){
+   const checkpoints=index.recordings.filter(k=>/^decision-\d+-08$/.test(k));
+   el('a').value=checkpoints[0]||el('a').value;
+   el('b').value=checkpoints.at(-1)||'';
+  }else if(Array.isArray(index.configuration?.curriculum?.stages)){
+   const checkpoints=index.recordings.filter(k=>/^decision-\d+-partial-08$/.test(k));
+   el('a').value=checkpoints[0]||el('a').value;
+   el('b').value=checkpoints.at(-1)||'';
+  }else if(paired&&controlRows.length){
+   el('b').value=paired.recording;
+   el('a').value=controlRows[bestRows.indexOf(paired)].recording;
+  }else if(index.recordings.includes('test-transferred-09')&&index.recordings.includes('test-best-09')){
+   el('a').value='test-transferred-09';el('b').value='test-best-09';
+  }else if(index.configuration?.observation?.version==='survival-parked-v1'){
+   el('a').value=index.recordings.includes('decision-000000-08')?'decision-000000-08':el('a').value;
+   el('b').value=index.recordings.find(k=>k===best+'-08')||'';
+  }
+  for(const id of ['a','b']){
+   const episode=requested.get(id);
+   if(episode&&index.recordings.includes(episode))el(id).value=episode;
+  }
+  await choose();
+ }
+}
+el('run').onchange=()=>refresh(true);
+el('a').onchange=el('b').onchange=choose;
+el('filter').onchange=options;
+function seek(n){playing=false;el('play').textContent='Play';frame=Math.max(0,Math.min(Number(el('seek').max),n))}
+el('seek').oninput=()=>seek(Number(el('seek').value));
+el('play').onclick=()=>{if(frame>=Number(el('seek').max))frame=0;playing=!playing;el('play').textContent=playing?'Pause':'Play'};
+el('restart').onclick=()=>seek(0);el('back').onclick=()=>seek(Math.floor(frame)-1);
+el('one').onclick=()=>seek(Math.floor(frame)+1);el('decision').onclick=()=>{const e=clips[0]||clips[1];const next=e?.decisions.find(row=>row.frame>frame);if(e)seek(next?.frame??e.frames.length-1)};
+async function refreshRuns(){
+ const runs=await get('/runs');
+ const run=el('run'), known=new Set([...run.options].map(o=>o.value));
+ for(const name of runs)if(!known.has(name))run.add(new Option(name,name));
+}
+refreshRuns().then(()=>{
+ const name=requested.get('run');
+ if(name&&[...el('run').options].some(o=>o.value===name))el('run').value=name;
+ return refresh(true);
+});
+setInterval(()=>refreshRuns().then(()=>refresh()).catch(console.error),2500);requestAnimationFrame(tick);
+</script></html>
