@@ -28,7 +28,6 @@ def decode_actions(probabilities, label_names, threshold):
 
 class EfficientNetBot:
     requires_render = True
-    speed_limit_scale = 0.75
     steering_scale = 0.70
 
     def __init__(self, checkpoint=None, device='auto', threshold=None, threads=4):
@@ -84,8 +83,7 @@ class EfficientNetBot:
         if self.uses_pixel_boxes:
             observation = dict(observation, world=world_with_pixel_boxes(observation['world'], image.size))
         action = self.predict_image(observation, image)
-        return replace(action, steering=action.steering * self.steering_scale,
-                       speed_limit_scale=self.speed_limit_scale)
+        return replace(action, steering=action.steering * self.steering_scale)
 
     def predict_image(self, observation, image):
         """Shared runtime path for game frames and recorded-frame evaluation."""

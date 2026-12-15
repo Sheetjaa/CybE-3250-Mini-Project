@@ -67,7 +67,7 @@ At the threshold, the margin is zero. At either endpoint, 0 or 1, it is one. Eac
 
 The example CNN confidence is **77.5%**. The CNN would steer left and accelerate. These thresholds apply to the submitted checkpoint with default gameplay settings. Other checkpoints or a `--threshold` override can change them.
 
-The CNN cancels opposing steering inputs and gives braking priority over acceleration. It applies 70% steering strength and 75% of the car's forward speed limit. These adjustments affect the action applied to the car. The confidence calculation still uses the original four scores.
+The CNN cancels opposing steering inputs and gives braking priority over acceleration. It applies 70% steering strength. Both models use the same acceleration and full forward speed limit. These adjustments affect the action applied to the car. The confidence calculation still uses the original four scores.
 
 ### RL — nine joint actions
 

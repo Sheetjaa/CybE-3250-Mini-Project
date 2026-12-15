@@ -382,7 +382,7 @@ The default live controller raises each steering threshold by up to 0.15, capped
 
 - Simultaneous left and right cancel out.
 - Braking suppresses acceleration.
-- The model uses normal acceleration and 75% of the usual forward speed limit.
+- The model uses normal acceleration and the full forward speed limit.
 
 For example, a brake score of 0.35 crosses the submitted threshold of 0.20 but falls below the live threshold of 0.90. The game therefore releases the brake in that situation. These manual adjustments require no retraining.
 

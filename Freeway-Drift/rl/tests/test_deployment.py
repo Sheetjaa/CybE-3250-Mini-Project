@@ -8,6 +8,17 @@ from simulation import Action, LIMIT, World
 
 
 class DeploymentTests(unittest.TestCase):
+    def test_cnn_and_ppo_share_forward_speed_and_acceleration(self):
+        from efficientnet_bot import EfficientNetBot, decode_actions
+        from rl.environment import ACTIONS
+
+        bot = EfficientNetBot.__new__(EfficientNetBot)
+        bot.uses_pixel_boxes = False
+        bot.predict_image = lambda observation, image: decode_actions([1.0], ['accelerate'], 0.5)
+        cnn = bot.act_image({}, None)
+        ppo = next(a for a in ACTIONS if a.accelerate and not a.steering)
+        self.assertEqual(cnn, ppo)
+
     def test_full_drive_switches_and_recovery_mode_is_separate(self):
         from hybrid import Hybrid
         self.assertTrue(arguments([]).hybrid)

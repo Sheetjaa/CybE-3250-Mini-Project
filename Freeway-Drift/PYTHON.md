@@ -171,7 +171,7 @@ wait for a fresh prediction on every step.
 
 Model control uses 70% steering input for both left and right turns.
 Manual steering retains full strength. The model uses normal acceleration and
-75% of each car’s forward speed limit. Model control raises the default left and right thresholds by up to 0.15, capped at 0.95
+the same forward speed limit as PPO. Model control raises the default left and right thresholds by up to 0.15, capped at 0.95
 unless the checkpoint already uses a higher value.
 The game defaults to a brake threshold of 0.90 for model control. If the model
 activates both accelerator and brake, the game applies the brake.
