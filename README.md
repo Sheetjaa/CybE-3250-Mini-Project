@@ -6,7 +6,7 @@ Freeway Drift is a Pygame driving simulator where you can drive through a genera
 
 ## Run the standalone notebook
 
-Download [Freeway Drift – Training and Demo](Freeway%20Drift%20-%20Training%20and%20Demo.ipynb) and open it locally in Jupyter or VS Code with a Python 3.12 kernel. Start the kernel in the notebook folder and press **Run All**. The file embeds the simulator, training code, saved models and a small sample of real recordings. It restores them under `.notebook-output/`. Missing packages and pretrained ImageNet weights may require internet access.
+Download [Freeway Drift – Training and Demo](MiniProjectSubmition/Freeway%20Drift%20-%20Training%20and%20Demo.ipynb) and open it locally in Jupyter or VS Code with a Python 3.12 kernel. Start the kernel in the notebook folder and press **Run All**. Keep the [Pretrained Models folder](MiniProjectSubmition/Pretrained%20Models/) and `install_freeway.sh` beside the notebook. The notebook embeds the simulator, training code and a small sample of real recordings. It restores them in a temporary folder that the final cell removes after the demo. Missing packages and pretrained ImageNet weights may require internet access.
 
 The notebook analyzes the recorded drives, walks through EfficientNet training and evaluation, compares PPO and DQN outputs, and runs a small PPO training exercise on a copy of the actor. It finishes with a hybrid game window or an inline replay on a headless machine.
 
@@ -17,7 +17,7 @@ The notebook analyzes the recorded drives, walks through EfficientNet training a
 | `MODE = "auto"` | Run full training if the recordings are available, otherwise use the submitted checkpoint and results. |
 | `MODE = "saved"` | Inspect the original results and skip CNN retraining. |
 
-The final game always uses the bundled EfficientNet-B0 and recovery PPO checkpoints. Training results are saved separately.
+Mini and saved launch the pretrained CNN and PPO. Mini training results are temporary and used only for evaluation. Full launches the newly trained pair.
 
 For full training, put **Freeway Drift - Recordings.zip** next to the notebook or supply the extracted sessions under `recordings/` or `Freeway-Drift/recordings/`. The separate archive is about 17 GiB and requires additional space to extract. The notebook accepts a custom recordings directory in its first cell.
 

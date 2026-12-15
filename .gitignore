@@ -7,6 +7,7 @@ processed_data/
 .*.prepare.lock
 
 .notebook-output/
+.freeway-*/
 .processed_data-*/
 /Freeway Drift - Submission.zip
 /Freeway Drift - Submission.zip.part

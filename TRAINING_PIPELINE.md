@@ -80,7 +80,7 @@ The submitted run used partial data from two sessions. The supplied recordings c
 
 ### What the exporter creates
 
-The command-line default is `processed_data/`. The notebook uses a separate cache under its output directory.
+The command-line default is `processed_data/`. The notebook uses a temporary directory that the final cell removes after the demo.
 
 | File or directory | Contents |
 |---|---|
@@ -394,7 +394,7 @@ The [notebook](Freeway%20Drift%20-%20Training%20and%20Demo.ipynb) coordinates th
 
 1. Check the environment and dependencies.
 2. Read the submitted session list and locate all 21 recordings.
-3. Prepare the dataset or reuse a matching cached export.
+3. Prepare the dataset in the temporary directory.
 4. Check the session split and display actual frame counts.
 5. Initialize the world encoder and EfficientNet-B0 with pretrained weights by default.
 6. Train for five epochs by default, validating after each epoch.
