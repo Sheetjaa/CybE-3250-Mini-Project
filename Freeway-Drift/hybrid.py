@@ -1,7 +1,7 @@
 """Select one complete driving action from EfficientNet and recovery PPO."""
 from functools import lru_cache
 from rl.environment import ACTIONS
-from rl.ppo import GamePolicy
+from rl.ppo import RecoveryActor
 
 
 def confidence(scores, thresholds):
@@ -34,13 +34,13 @@ def predict_cnn(settings, observation, image):
 class Hybrid:
     requires_render = True
 
-    def __init__(self, seed, margin, threads):
-        self.rl = GamePolicy('recovery', False, seed, threads=threads)
+    def __init__(self, margin):
+        self.rl = RecoveryActor()
         self.margin = margin
         self.reset()
 
     def reset(self):
-        self.rl.last = None
+        self.last_frame = None
         self.active = 'RL'
         self.cnn_result = None
         self.scores = {'CNN': None, 'RL': None}
@@ -51,7 +51,10 @@ class Hybrid:
 
     def choose(self, observation):
         now = observation['simulation_time_s']
-        rl_action = self.rl.act(observation)
+        frame = observation['frame']
+        if self.last_frame is None or frame - self.last_frame >= self.rl.repeat or frame < self.last_frame:
+            self.rl_action = self.rl.predict(observation)
+            self.last_frame = frame
         # Project PPO's nine joint actions onto the CNN's four binary controls.
         scores = dict.fromkeys(('left', 'right', 'accelerate', 'brake'), 0.0)
         for p, a in zip(self.rl.probabilities, ACTIONS):
@@ -86,4 +89,4 @@ class Hybrid:
             print(f'Hybrid: {self.notice}', flush=True)
             self.active = winner
             self.switched_at = now
-        return rl_action if self.active == 'RL' else self.cnn_result[0]
+        return self.rl_action if self.active == 'RL' else self.cnn_result[0]

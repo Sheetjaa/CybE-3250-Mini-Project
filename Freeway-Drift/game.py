@@ -49,8 +49,7 @@ def arguments(argv=None):
     p.add_argument('--device', choices=('auto', 'cpu', 'cuda'), default='auto', help='EfficientNet inference device')
     p.add_argument('--threshold', type=float, help='override the checkpoint action probability threshold')
     p.add_argument('--threads', type=int, help='CPU inference threads (hybrid: 1, otherwise: 4)')
-    p.add_argument('--ppo-model',nargs='?',const='best-gameplay',help='drive with PPO (default checkpoint when enabled: best-gameplay)')
-    p.add_argument('--stochastic',action='store_true',help='sample actions from the PPO policy during play')
+    p.add_argument('--recovery', action='store_true', help='enable PPO assistance only when stuck')
     p.add_argument('--headless', action='store_true', help='run without a display or real-time throttling')
     p.add_argument('--background', action='store_true',
                    help='run the bot without a window at real-time speed until interrupted')
@@ -71,16 +70,16 @@ def arguments(argv=None):
     p.add_argument('--width', type=int, default=1100)
     p.add_argument('--height', type=int, default=760)
     args = p.parse_args(argv)
-    controller = args.bot or args.background or args.ppo_model or args.efficientnet or args.checkpoint
+    controller = args.bot or args.background or args.efficientnet or args.checkpoint
     if args.manual and (controller or args.hybrid):
         p.error('--manual cannot be combined with an automatic driving mode')
-    if not (args.headless or args.manual or controller or args.policy):
+    if not (args.headless or args.manual or args.recovery or controller or args.policy):
         args.hybrid = True
     args.policy = args.policy or 'bot:BasicBot'
     if not 0 <= args.switch_margin <= 1:
         p.error('switch margin must be between 0 and 1')
-    if args.hybrid and (args.ppo_model or args.stochastic):
-        p.error('--hybrid uses deterministic recovery PPO, omit --ppo-model and --stochastic')
+    if args.hybrid and args.recovery:
+        p.error('choose --hybrid for full-drive switching or --recovery for stuck-only assistance')
     if args.checkpoint is not None or args.hybrid:
         args.efficientnet = True
     if args.efficientnet:
@@ -96,11 +95,6 @@ def arguments(argv=None):
         args.seed = secrets.randbits(32)
     if args.background:
         args.bot = args.headless = True
-    if args.ppo_model:
-        if args.efficientnet:
-            p.error('--ppo-model cannot be combined with --efficientnet or --checkpoint')
-        args.bot = True
-        args.policy = f'ppo:{args.ppo_model}'
     if args.steps is None:
         args.steps = 0 if args.background else 3600
     if args.steps < 0 or args.width < 320 or args.height < 240:
@@ -120,16 +114,17 @@ def run(args):
     if args.hybrid:
         from hybrid import Hybrid, predict_cnn, prepare_cnn
         cnn_settings = (args.checkpoint, args.device, args.threshold, args.threads)
-        policy = hybrid = Hybrid(args.seed, args.switch_margin, args.threads)
+        policy = hybrid = Hybrid(args.switch_margin)
         args.policy = 'hybrid'
     elif args.efficientnet:
         from efficientnet_bot import EfficientNetBot
         policy = EfficientNetBot(args.checkpoint, args.device, args.threshold, args.threads)
-    elif args.ppo_model:
-        from rl.ppo import GamePolicy
-        policy = GamePolicy(args.ppo_model, args.stochastic, args.seed)
     else:
         policy = load_policy(args.policy)
+    recovery = None
+    if args.recovery:
+        from rl.behavior import Recovery
+        recovery = Recovery(world)
     model_policy = policy if args.efficientnet else None
     bot = args.bot
     recorder = None
@@ -175,6 +170,7 @@ def run(args):
         active = True
         while active and (not args.headless or not args.steps or world.frame < args.steps):
             frame_started = time.monotonic()
+            reset_recovery = False
             if not args.headless:
                 elapsed = clock.tick(30 if hybrid and bot else 60) / 1000
                 for event in pygame.event.get():
@@ -213,6 +209,8 @@ def run(args):
                             held_action = Action()
                             remainder = 0.0
                             elapsed = DT
+                            if key != 'escape':
+                                reset_recovery = True
                         if key == 'escape':
                             paused = not paused
                             keys.clear()
@@ -282,12 +280,17 @@ def run(args):
                                 recorder = start_recording()
             if not active:
                 break
+            if recovery and reset_recovery:
+                recovery.reset(world)
+            recovering = recovery is not None and recovery.active
             observation = world.observe()
             surface = renderer.draw(observation, world.model) if renderer else None
             display_keys = ()
             steps = 1
             if not paused:
-                if bot and policy is model_policy and not args.headless:
+                if recovering:
+                    action = recovery.command(observation)
+                elif bot and policy is model_policy and not args.headless:
                     # Sample only when the worker is free. Never queue a backlog of frames.
                     if pending is not None and pending.done():
                         if hybrid:
@@ -318,25 +321,39 @@ def run(args):
                     action = hybrid.choose(observation)
                 if not isinstance(action, Action):
                     raise TypeError('policy.act must return simulation.Action')
-                if bot or screen is not None:
+                if recovering or bot or screen is not None:
                     display_keys = action_keys(action)
                 if recorder:
-                    recorder.capture(observation, action, surface, display_keys if bot else keys,
-                                     f'hybrid:{hybrid.active}' if bot and hybrid else args.policy if bot else 'manual')
+                    controller = 'ppo:recovery' if recovering else args.policy if bot else 'manual'
+                    if bot and hybrid:
+                        controller = f'hybrid:{hybrid.active}'
+                    recorder.capture(observation, action, surface, display_keys if bot or recovering else keys,
+                                     controller)
             if screen is not None:
                 screen.blit(surface, (0, 0))
                 renderer.hybrid = hybrid
                 renderer.controller_name = (f'HYBRID / {hybrid.active}' if hybrid else
+                                            'PPO RECOVERY' if recovering else
                                             'MODEL' if policy is model_policy else 'BOT')
                 renderer.model_probabilities = (getattr(model_policy, 'probabilities', {})
-                                                if policy is model_policy and not hybrid else {})
+                                                if policy is model_policy and not recovering else {})
                 renderer.model_thresholds = getattr(model_policy, 'threshold', 0.5)
-                renderer.overlay(screen, observation, bot, paused,
+                renderer.overlay(screen, observation, bot or recovering, paused,
                                  recorder is not None and not recorder.closed, detections, display_keys)
                 pygame.display.flip()
             if not paused:
                 for _ in range(steps):
                     world.step(action)
+                    if recovery and (event := recovery.after_step(world, action)):
+                        print(f'PPO recovery {event} at frame {world.frame}', flush=True)
+                        if pending is not None:
+                            pending.cancel()
+                            pending = None
+                        held_action = Action()
+                        remainder = 0.0
+                        if recorder and not recorder.closed:
+                            recorder.set_bot_keys(())
+                        break
             if args.background:
                 time.sleep(max(0, DT-(time.monotonic()-frame_started)))
         reason = 'steps_complete' if args.headless else 'quit'

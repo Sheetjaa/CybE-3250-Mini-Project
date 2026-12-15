@@ -155,6 +155,11 @@ with CNN inference in a separate process. Hybrid mode defaults to one CPU
 inference thread. Override it with `--threads`. Headless play waits for a CNN
 prediction each step, so the timing of switches can differ.
 
+## Optional recovery
+
+Use `--recovery` alone for keyboard driving with stuck-only assistance, or
+`--efficientnet --recovery` for CNN driving with [stuck-only assistance](rl/README.md).
+
 ## Recorded controls and model playback
 
 Use `python game.py --efficientnet` to start with the trained model driving.

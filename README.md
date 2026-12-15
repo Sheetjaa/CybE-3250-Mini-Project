@@ -15,7 +15,9 @@ uv sync --locked --extra pytorch
 uv run --locked --extra pytorch python Freeway-Drift/game.py
 ```
 
-The game starts in hybrid mode with recovery PPO and EfficientNet-B0. Press **M** to take over or return to hybrid driving. Use `--manual` to start with keyboard control. Drive with WASD or the arrow keys. Press **F9** to start or stop recording, **R** to reset the car, and **N** to generate a new city. See the [game and recorder guide](Freeway-Drift/PYTHON.md) for the full controls and recording format.
+Desktop play defaults to [confidence switching](HYBRID_SWITCHING.md) between EfficientNet-B0 and recovery PPO. Press **M** to toggle manual driving. Use `--manual` for keyboard control or `--efficientnet` for CNN alone. Add `--recovery` to either for [stuck-only assistance](Freeway-Drift/rl/README.md).
+
+Drive with WASD or the arrow keys. Press **F9** to start or stop recording, **R** to reset the car, and **N** to generate a new city. See the [game and recorder guide](Freeway-Drift/PYTHON.md) for the full controls and recording format.
 
 To start the submitted checkpoint directly:
 
