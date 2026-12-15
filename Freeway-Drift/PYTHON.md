@@ -2,23 +2,11 @@
 
 The native Python version runs with Pygame. Simulation, rendering, recording,
 and policy code live in separate files. Run the desktop application with
-`python game.py`.
+`python game.py` for hybrid driving or `python game.py --manual` for keyboard control.
 
 ## Run
 
-From this directory, with Python 3.10 or newer:
-
-```sh
-python -m pip install -r requirements.txt
-python game.py
-python game.py --bot
-```
-
-The repository's existing `.venv` already has Pygame available. From the repository root:
-
-```sh
-.venv/bin/python CybE-3250-Mini-Project/Freeway-Drift/game.py --bot
-```
+Follow the [project setup instructions](../README.md) to install dependencies and launch the game.
 
 | Key | Action |
 | --- | --- |
@@ -27,23 +15,22 @@ The repository's existing `.venv` already has Pygame available. From the reposit
 | R | Reset player; increment recording segment |
 | N | Generate a new city; close the active recording |
 | Escape | Pause/resume; pausing closes the active recording |
-| B | Switch between manual and bot control |
+| B | Toggle the current controller |
+| M | Toggle hybrid and manual control on a default launch |
 | F9 | Start/stop recording |
 | T | Toggle traffic |
 | G | Toggle local occupancy zones |
 | 1 / 2 / 3 | Select Ferrari / Weekender / Explorer |
 
-When the bot is enabled, it keeps driving and recording after you switch to
-another window or minimize the game. Manual driving still pauses and closes
-recording on focus loss. Held keyboard controls are cleared in both modes.
-Escape explicitly pauses either mode.
+Manual driving pauses and closes recording on focus loss. Held keyboard controls
+are cleared on focus loss, and Escape pauses the game.
 The window includes an isometric city, three car physics profiles, traffic,
 building/boundary collisions, skid/impact effects, HUD and minimap.
 The Python city uses a procedural street network with varied spacing, side
 streets, a perimeter ring and downtown, industrial, residential, commercial and
 park districts. All intersections are connected. The map size, pastel palette,
 isometric projection and fixed simulation steps are preserved. Traffic follows
-continuous central avenues, and the built-in bot explores the full street network.
+continuous central avenues.
 It is not a byte-for-byte replay engine for old browser sessions.
 
 The CLI chooses a random city seed on each launch. Use `--seed 8224` (or the seed
@@ -55,7 +42,7 @@ active recording. Press F9 to begin a session in the new city.
 
 ```sh
 python game.py --record
-python game.py --bot --record --image-interval 0
+python game.py --record --image-interval 0
 ```
 
 Each session streams into its own `recordings/drive-.../` directory:
@@ -134,74 +121,61 @@ have no image boxes or viewport. Frame state and pixels are captured together
 before stepping the simulation. A normal exit finalizes streams and metadata;
 force-killing the process can leave the final gzip block incomplete.
 
-## Bot and future ML policy
+## Hybrid driving
 
-For background play, use `python game.py --bot` and switch to another window.
-For a bot with no game window, run:
+From the repository root, start both controllers with the following command.
 
-```sh
-python game.py --background
-python game.py --background --record --render
+```bash
+.venv/bin/python Freeway-Drift/game.py
 ```
 
-`--background` enables the bot automatically, runs at up to 60 simulation frames
-per second and continues until you stop it with Ctrl+C. `--render` lets it save
-screenshots without opening a window; without it recordings contain state only.
-The terminal process must remain running. On Linux, you can also launch it as a
-shell background job from this directory:
+The game starts with recovery PPO (`rl/models/ppo/recovery.pt`) driving while
+EfficientNet loads its first prediction. Use `--checkpoint PATH` to pick a CNN
+instead of the latest trained run. Press **M** to toggle manual and hybrid driving.
+The HUD highlights the driver in green and shows both confidence scores.
+The switch counter and last handoff stay visible, including the simulation
+time and reason. "CNN delayed" means the latest prediction is too old for
+a handoff, even if the CNN score is higher.
 
-```sh
-python game.py --background > /tmp/freeway-drift.log 2>&1 &
-bot_pid=$!
-# Stop the bot and finalize any recording:
-kill "$bot_pid"
-```
+PPO's nine action probabilities are summed by control to get four press scores.
+For each model, the displayed confidence averages the distance of those four
+scores from their decision thresholds, scaled to the available range on each
+side. PPO uses 0.5 for scoring and still executes its highest-probability joint
+action. The CNN uses its live thresholds. These scores measure decisiveness.
+They cannot predict which controller will drive better.
 
-Ctrl+C and SIGTERM finalize active recordings. The usual 8-minute simulation-time
-recording limit still applies; use `--max-record-seconds 0` for unlimited recording.
-Use `--steps 3600` for a finite background run; `--steps 0` means no frame limit.
-The separate `--headless --bot` mode runs as fast as possible and defaults to
-3600 frames, which is useful for bounded training runs.
+A challenger needs an eight percentage point lead by default. Set
+`--switch-margin 0.15` to require a 15-point lead. Each switch has a short hold.
+A CNN handoff requires a prediction at most 0.25 seconds old.
+The hold lasts half a simulated second unless the CNN prediction is over half a second old.
+In that case the HUD shows -- for the CNN and PPO immediately takes over.
 
-`bot.py` defines `Policy.act(observation) -> simulation.Action` and a `BasicBot`.
-The bot randomly selects among untraveled road segments at each junction.
-When all adjacent roads have been driven, it takes a shortest route to an
-untraveled segment. Routes are repeatable for the same city seed and reset
-sequence. It keeps right and slows for turns and traffic. On open stretches it
-can pass slower traffic using a clear left lane, including across a junction
-when its route continues straight and there is room to merge back right.
-If it gets stuck, it backs up and tries another route. R resets exploration.
+Windowed hybrid play targets 30 rendered frames and 60 physics steps per second
+with CNN inference in a separate process. Hybrid mode defaults to one CPU
+inference thread. Override it with `--threads`. Headless play waits for a CNN
+prediction each step, so the timing of switches can differ.
 
-Coverage counts unique street segments driven in either direction. Start the
-bot and recorder together with `python game.py --bot --record` to capture the
-exploration from the beginning. For a full-length headless image recording, use
-`python game.py --headless --render --bot --record --steps 28800`. The default
-headless run lasts one simulated minute. For broader coverage, increase both
-`--steps` and `--max-record-seconds`.
+## Optional recovery
 
-The observation is exactly the dictionary recorded in a frame. An action is:
+Use `--recovery` alone for keyboard driving with stuck-only assistance, or
+`--efficientnet --recovery` for CNN driving with [stuck-only assistance](rl/README.md).
 
-```python
-from simulation import Action
+## Recorded controls and model playback
 
-class ModelPolicy:
-    def act(self, observation):
-        # Insert preprocessing and model inference here.
-        return Action(accelerate=True, brake_reverse=False,
-                      steering=0.0, handbrake=False)
-```
+Use `python game.py --efficientnet` to start with the trained model driving.
+In the game window, EfficientNet runs in the background on paired screenshots
+and world observations. Physics targets 60 steps per second and keeps using the
+latest completed controls while the next prediction runs. Slower devices can
+therefore have a delay between seeing a turn and steering. Headless runs still
+wait for a fresh prediction on every step.
 
-Put that class in `model_policy.py`, then run:
-
-```sh
-python game.py --bot --policy model_policy:ModelPolicy
-```
-
-Load weights once in the policy constructor. Steering accepts floats in [-1, 1];
-the other controls are booleans. A policy sees the complete state, including
-objects invisible to a camera, so select input features deliberately. For a
-pixel-input model, add image preprocessing to the policy interface; the current
-policy contract is state-based.
+Model control uses 70% steering input for both left and right turns.
+Manual steering retains full strength. The model uses normal acceleration and
+the same forward speed limit as PPO. Model control raises the default left and right thresholds by up to 0.15, capped at 0.95
+unless the checkpoint already uses a higher value.
+The game defaults to a brake threshold of 0.90 for model control. If the model
+activates both accelerator and brake, the game applies the brake.
+Press M to switch between the model and manual control.
 
 **Action alignment:** frame N is the observation **before** its recorded action
 is applied. That action advances the simulation to frame N+1, and the next
@@ -209,13 +183,10 @@ recorded sample can be several simulation frames later. Do not join sequences
 across resets, controller switches, or session boundaries. New recordings use
 schema 3 and differ from the legacy browser's schema 2.
 
-Bot frames label acceleration with `w`, braking or reverse with `s`, negative
-steering with `a`, positive steering with `d`, and handbrake with `space`.
-`keys_held` can contain several labels at once. Analog steering remains in
-`actions.steering`. For image recordings, each `inputs.jsonl` sample includes
-its relative PNG path in `image`. State-only recordings log bot input changes
-as `keydown` and `keyup` events with `source: "bot"`. The desktop HUD
-highlights active controls.
+In the training labels, `w` is acceleration, `s` is braking or reverse,
+and `a` and `d` are left and right steering. `keys_held` can contain several
+labels at once. Analog steering remains in `actions.steering`. For rendered
+recordings, each `inputs.jsonl` sample includes the relative PNG path.
 
 Read data with the standard library:
 
@@ -232,28 +203,8 @@ with gzip.open(session / 'frames.jsonl.gz', 'rt') as stream:
         image_path = session / frame['image'] if frame['image'] else None
 ```
 
-Simulation-only training needs no Pygame import:
-
-```python
-from simulation import World
-from bot import BasicBot
-
-world, policy = World(seed=8224), BasicBot()
-for _ in range(600):
-    observation = world.observe()
-    world.step(policy.act(observation))
-```
-
-Headless CLI examples:
+To try a short headless drive with the trained checkpoint:
 
 ```sh
-python game.py --headless --bot --steps 3600 --record
-python game.py --headless --bot --steps 60 --render --record --image-interval 0
-python -m unittest -v test_python.py
+python game.py --efficientnet --headless --steps 120 --seed 8224
 ```
-
-The first command saves state without images and needs only the standard library.
-The second uses Pygame's dummy display driver and saves images. Tests cover
-repeatability, whole-world inclusion, coordinate transforms, exact zone overlap,
-collisions/reset, control validation, bot traversal, recording/action alignment,
-duration limits, and synchronized PNG capture.

@@ -1,5 +1,0 @@
-pygame-ce>=2.5,<3
-pillow
-numpy
-matplotlib
-# Install PyTorch using the shared lab environment for DQN.

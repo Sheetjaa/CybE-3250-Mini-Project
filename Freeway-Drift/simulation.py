@@ -26,13 +26,24 @@ class Action:
     brake_reverse: bool = False
     steering: float = 0.0  # -1 left, +1 right (clockwise in the world)
     handbrake: bool = False
+    acceleration_scale: float = 1.0
+    speed_limit_scale: float = 1.0
 
     def __post_init__(self):
         if not math.isfinite(self.steering) or not -1 <= self.steering <= 1:
             raise ValueError('steering must be finite and in [-1, 1]')
+        if not math.isfinite(self.acceleration_scale) or self.acceleration_scale < 0:
+            raise ValueError('acceleration scale must be finite and nonnegative')
+        if not 0 < self.speed_limit_scale <= 1:
+            raise ValueError('speed limit scale must be in (0, 1]')
 
     def to_dict(self):
-        return asdict(self)
+        controls = asdict(self)
+        if self.acceleration_scale == 1:
+            controls.pop('acceleration_scale')
+        if self.speed_limit_scale == 1:
+            controls.pop('speed_limit_scale')
+        return controls
 
 
 class World:
@@ -133,8 +144,9 @@ class World:
                 p['vx'] -= c*m['accel']*.55*dt
                 p['vy'] -= s*m['accel']*.55*dt
         elif action.accelerate:
-            p['vx'] += c*m['accel']*dt
-            p['vy'] += s*m['accel']*dt
+            thrust = m['accel']*action.acceleration_scale*dt
+            p['vx'] += c*thrust
+            p['vy'] += s*thrust
         p['a'] += p['steer']*m['turn']*clamp(abs(forward)/52, 0, 1)*(-1 if forward < -.5 else 1)*(1.25 if action.handbrake else 1)*dt
         c, s = math.cos(p['a']), math.sin(p['a'])
         f, side = p['vx']*c+p['vy']*s, -p['vx']*s+p['vy']*c
@@ -142,7 +154,7 @@ class World:
         grass = not on_city_road(self.city, p['x'], p['y'])
         side *= math.exp(-(1 if action.handbrake else m['grip'])*dt)
         f *= math.exp(-(1.1 if action.handbrake else 1 if grass else .28)*dt)
-        f = clamp(f, -65, m['max']*(.65 if grass else 1))
+        f = clamp(f, -65, m['max']*action.speed_limit_scale*(.65 if grass else 1))
         p['vx'], p['vy'] = f*c-side*s, f*s+side*c
         old_x, old_y = p['x'], p['y']
         nx, ny = old_x+p['vx']*dt, old_y+p['vy']*dt

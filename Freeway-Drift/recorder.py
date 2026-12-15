@@ -1,3 +1,4 @@
+from contextlib import ExitStack
 import gzip
 import json
 import math
@@ -12,6 +13,31 @@ def dump(value):
     return json.dumps(value, separators=(',', ':'), allow_nan=False)
 
 
+def frame_image(surface):
+    """Convert a rendered scene to the image stored in a recording."""
+    import pygame
+    from PIL import Image
+
+    width, height = surface.get_size()
+    scale = min(1, 960/width, 540/height)
+    size = (max(1, round(width*scale)), max(1, round(height*scale)))
+    pixels = pygame.transform.smoothscale(surface, size) if scale < 1 else surface
+    mode = 'RGBA' if pixels.get_flags() & pygame.SRCALPHA else 'RGB'
+    return Image.frombytes(mode, size, pygame.image.tobytes(pixels, mode))
+
+
+def world_with_pixel_boxes(world, size):
+    """Add bounding boxes in recorded-image coordinates without mutating the scene."""
+    width, height = size
+    objects = []
+    for obj in world['objects']:
+        box = obj.get('bbox_normalized')
+        pixel_box = ({key: value*(width if key.startswith('x') else height)
+                      for key, value in box.items()} if box else None)
+        objects.append(dict(obj, bbox_pixels=pixel_box))
+    return dict(world, objects=objects)
+
+
 class DrivingRecorder:
     def __init__(self, root, initial, image_interval=.2, max_seconds=DEFAULT_MAX_RECORD_SECONDS,
                  exclude_types=None, *, images_only=False):
@@ -21,8 +47,6 @@ class DrivingRecorder:
         self.images_only = images_only
         self.path = Path(root) / f'drive-{time.time_ns()}-{uuid.uuid4().hex[:6]}'
         (self.path / 'frames').mkdir(parents=True)
-        self.frames = gzip.open(self.path / 'frames.jsonl.gz', 'wt', encoding='utf-8', compresslevel=1)
-        self.events = (self.path / 'inputs.jsonl').open('w', encoding='utf-8')
         self.origin = time.monotonic()
         self.epoch = time.time()*1000
         self.start_simulation = initial['simulation_time_s']
@@ -45,8 +69,13 @@ class DrivingRecorder:
             image_interval_s=image_interval, max_duration_s=max_seconds,
             clock='epoch_ms = started_epoch_ms + monotonic elapsed_ms; simulation_time_s is separate',
             initial_state=initial, completed=False)
-        self._metadata()
-        self.event('start')
+        with ExitStack() as streams:
+            self.frames = streams.enter_context(
+                gzip.open(self.path / 'frames.jsonl.gz', 'wt', encoding='utf-8', compresslevel=1))
+            self.events = streams.enter_context((self.path / 'inputs.jsonl').open('w', encoding='utf-8'))
+            self._metadata()
+            self.event('start')
+            streams.pop_all()
 
     def stamp(self):
         elapsed = (time.monotonic()-self.origin)*1000
@@ -78,26 +107,12 @@ class DrivingRecorder:
         row = dict(observation, **self.stamp(), record_frame=self.count, actions=action.to_dict(),
                    keys_held=sorted(keys), controller=controller, image=None, world=world)
         if save_image:
-            import pygame
-            from PIL import Image
-
+            image = frame_image(surface)
             width, height = surface.get_size()
-            scale = min(1, 960/width, 540/height)
-            size = (max(1, round(width*scale)), max(1, round(height*scale)))
-            image = pygame.transform.smoothscale(surface, size) if scale < 1 else surface
             row['image'] = f'frames/{self.count:08d}.png'
-            row.update(width=size[0], height=size[1], source_width=width, source_height=height)
-            # Add image boxes to the recording's copies, leaving policy observations intact.
-            objects = []
-            for obj in world['objects']:
-                box = obj.get('bbox_normalized')
-                pixel_box = ({key: value*(size[0] if key.startswith('x') else size[1])
-                              for key, value in box.items()} if box else None)
-                objects.append(dict(obj, bbox_pixels=pixel_box))
-            world['objects'] = objects
-            mode = 'RGBA' if image.get_flags() & pygame.SRCALPHA else 'RGB'
-            pixels = pygame.image.tobytes(image, mode)
-            Image.frombytes(mode, size, pixels).save(self.path / row['image'], compress_level=1)
+            row.update(width=image.width, height=image.height, source_width=width, source_height=height,
+                       world=world_with_pixel_boxes(world, image.size))
+            image.save(self.path / row['image'], compress_level=1)
             self.images += 1
             self.next_image = observation['simulation_time_s']+self.interval
         self.frames.write(dump(row)+'\n')
@@ -126,11 +141,15 @@ class DrivingRecorder:
     def close(self, reason='manual', final=None):
         if self.closed:
             return
-        self.set_bot_keys(())
-        self.event('stop', reason=reason, state=final)
-        self.closed = True
-        self.frames.close()
-        self.events.close()
-        self.metadata.update(completed=True, frame_count=self.count, image_count=self.images,
+        try:
+            self.set_bot_keys(())
+            self.event('stop', reason=reason, state=final)
+        finally:
+            self.closed = True
+            try:
+                self.frames.close()
+            finally:
+                self.events.close()
+        self.metadata.update(completed=reason != 'error', frame_count=self.count, image_count=self.images,
                              stop_reason=reason, final_state=final)
         self._metadata()
